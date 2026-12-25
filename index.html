@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocab · 词源驱动背单词</title>
+<style>
+  :root {
+    --bg:#f7f7f5; --card:#fff; --ink:#1a1a1a; --muted:#6b7280;
+    --line:#e5e7eb; --accent:#2563eb;
+    --again:#dc2626; --hard:#d97706; --good:#16a34a; --easy:#0ea5e9;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP","PingFang SC",sans-serif;
+    background:var(--bg);color:var(--ink);
+    display:flex;flex-direction:column;align-items:center;
+  }
+  header{
+    width:100%;max-width:720px;padding:12px 16px;
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:13px;color:var(--muted);gap:12px;flex-wrap:wrap;
+  }
+  header .stats{display:flex;gap:14px}
+  main{
+    width:100%;max-width:720px;padding:0 16px 24px;flex:1;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.04);
+  }
+  .word{font-size:44px;font-weight:600;letter-spacing:.02em}
+  .reading{font-size:18px;color:var(--muted);margin-top:4px}
+  .pitch{
+    font-size:15px;color:var(--muted);margin-top:8px;
+    font-family:ui-monospace,"SF Mono",monospace;
+  }
+  .pitch .mora{padding-top:2px;border-top:2px solid transparent}
+  .pitch .mora.hi{border-top-color:var(--accent)}
+  .pitch-num{opacity:.6;margin-left:6px;font-size:13px}
+  .gloss{margin-top:16px;font-size:15px;line-height:1.65}
+  .gloss ol{margin:0;padding-left:20px}
+  .gloss li{margin-bottom:4px}
+  .pos{color:var(--muted);font-size:12px;margin-top:10px}
+  .examples{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .example{font-size:14px;line-height:1.6;margin-bottom:8px}
+  .example .en{color:var(--muted);font-size:12px}
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  button{
+    font:inherit;border:1px solid var(--line);background:#fff;
+    border-radius:10px;padding:10px 12px;cursor:pointer;
+    transition:background .12s;
+  }
+  button:hover{background:#f3f4f6}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{background:#1d4ed8}
+  .rate-again{border-color:#fecaca;color:var(--again)}
+  .rate-hard{border-color:#fde68a;color:var(--hard)}
+  .rate-good{border-color:#bbf7d0;color:var(--good)}
+  .rate-easy{border-color:#bae6fd;color:var(--easy)}
+  .empty{text-align:center;color:var(--muted);padding:48px 0}
+  .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
+  .error-box{
+    background:#fef2f2;border:1px solid #fecaca;color:#991b1b;
+    border-radius:12px;padding:16px;font-size:14px;line-height:1.6;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .warn-box{
+    background:#fffbeb;border:1px solid #fde68a;color:#92400e;
+    border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.5;
+  }
+  @media(max-width:480px){
+    .word{font-size:36px}.card{padding:18px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div id="progress">加载中…</div>
+  <div class="stats" id="stats"></div>
+</header>
+<main id="main">
+  <div class="empty">加载中…</div>
+</main>
+
+<script>
+/* ============ 全局错误捕获 ============ */
+function showFatal(title, detail) {
+  const main = document.getElementById('main');
+  if (!main) return;
+  main.innerHTML = `<div class="error-box"><strong>${title}</strong>\n\n${detail}</div>`;
+}
+window.addEventListener('error', (e) => {
+  console.error(e.error || e.message);
+  showFatal('页面运行错误', String(e.error && e.error.stack || e.message));
+});
+window.addEventListener('unhandledrejection', (e) => {
+  console.error(e.reason);
+  showFatal('异步错误', String(e.reason && e.reason.stack || e.reason));
+});
+
+/* ============ 配置 ============ */
+const DB_NAME = 'vocab-fsrs-v1';
+const DEFAULT_NEW_PER_DAY = 10;
+const MAX_REVIEW_PER_SESSION = 200;
+const POOL_CANDIDATES = ['dict/pool.json', './dict/pool.json', '/dict/pool.json', 'pool.json'];
+
+/* ============ 全局状态 ============ */
+let pool = null;
+let db = null;
+let cards = [];
+let cardMap = new Map();
+let meta = null;
+let session = [];
+let current = null;
+
+let schedulerMode = 'loading'; // 'ts-fsrs' | 'fallback'
+let f = null;
+let Rating = { Again:1, Hard:2, Good:3, Easy:4 };
+let State = { New:0, Learning:1, Review:2, Relearning:3 };
+let createEmptyCardFn = null;
+
+/* ============ 工具 ============ */
+const SMALL_KANA = new Set([...'ゃゅょぁぃぅぇぉゎャュョァィゥェォ']);
+function toMorae(reading) {
+  const out = [];
+  for (const ch of reading) {
+    if (SMALL_KANA.has(ch) && out.length) out[out.length - 1] += ch;
+    else out.push(ch);
+  }
+  return out;
+}
+function pitchPattern(morae, pitch) {
+  if (pitch == null || pitch < 0 || !morae.length) return null;
+  const n = morae.length;
+  const seq = [];
+  if (pitch === 0) {
+    if (n === 1) seq.push('H');
+    else { seq.push('L'); for (let i = 1; i < n; i++) seq.push('H'); }
+  } else if (pitch === 1) {
+    seq.push('H');
+    for (let i = 1; i < n; i++) seq.push('L');
+  } else {
+    seq.push('L');
+    for (let i = 1; i < n; i++) seq.push(i < pitch ? 'H' : 'L');
+  }
+  return { morae, seq };
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[ch]));
+}
+function sample(arr, n) {
+  const a = arr.slice(), out = [];
+  for (let i = 0; i < n && a.length; i++) {
+    out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
+  }
+  return out;
+}
+function ymd(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function toDate(v) {
+  if (!v) return new Date();
+  if (v instanceof Date) return v;
+  return new Date(v);
+}
+
+/* ============ 加载 TS-FSRS（多 CDN + 兜底） ============ */
+async function loadScheduler() {
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/ts-fsrs@5/+esm',
+    'https://esm.sh/ts-fsrs@5',
+    'https://unpkg.com/ts-fsrs@5/+esm',
+  ];
+  for (const url of urls) {
+    try {
+      const mod = await import(url);
+      const fsrsFn = mod.fsrs || (mod.default && mod.default.fsrs);
+      const genParams = mod.generatorParameters || (mod.default && mod.default.generatorParameters);
+      const createCard = mod.createEmptyCard || (mod.default && mod.default.createEmptyCard);
+      const R = mod.Rating || (mod.default && mod.default.Rating);
+      const S = mod.State || (mod.default && mod.default.State);
+
+      if (typeof fsrsFn === 'function' && typeof createCard === 'function') {
+        Rating = R;
+        State = S;
+        createEmptyCardFn = createCard;
+        f = fsrsFn(genParams({
+          request_retention: 0.9,
+          maximum_interval: 36500,
+          enable_fuzz: true,
+        }));
+        schedulerMode = 'ts-fsrs';
+        console.log('✅ ts-fsrs 已加载:', url);
+        return;
+      }
+    } catch (err) {
+      console.warn('ts-fsrs 加载失败:', url, err);
+    }
+  }
+  // 全部 CDN 失败 → 内置兜底调度器
+  schedulerMode = 'fallback';
+  console.warn('⚠️ 使用内置兜底调度器');
+  createEmptyCardFn = createFallbackCard;
+  f = createFallbackScheduler();
+}
+
+function createFallbackCard(now) {
+  return {
+    due: new Date(now),
+    stability: 0,
+    difficulty: 0,
+    elapsed_days: 0,
+    scheduled_days: 0,
+    learning_steps: 0,
+    reps: 0,
+    lapses: 0,
+    state: State.New,
+    last_review: undefined,
+  };
+}
+function createFallbackScheduler() {
+  return {
+    repeat(card, now) {
+      const base = {
+        ...card,
+        last_review: new Date(now),
+        reps: (card.reps || 0) + 1,
+      };
+      const mk = (days, stateVal) => {
+        const c = {
+          ...base,
+          state: stateVal,
+          scheduled_days: days,
+          elapsed_days: 0,
+          due: new Date(now.getTime() + days * 86400000),
+        };
+        return { card: c };
+      };
+      const out = {};
+      out[Rating.Again] = mk(0, State.Learning);
+      out[Rating.Hard]  = mk(1, State.Review);
+      out[Rating.Good]  = mk(3, State.Review);
+      out[Rating.Easy]  = mk(7, State.Review);
+      return out;
+    }
+  };
+}
+
+/* ============ IndexedDB ============ */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('当前浏览器不支持 IndexedDB'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('cards'))
+        d.createObjectStore('cards', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('meta'))
+        d.createObjectStore('meta');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function loadAllCards(database) {
+  return new Promise((resolve, reject) => {
+    const req = database.transaction('cards', 'readonly').objectStore('cards').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function putCard(database, card) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('cards', 'readwrite');
+    tx.objectStore('cards').put(card);
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  });
+}
+function loadMeta(database) {
+  return new Promise((resolve, reject) => {
+    const req = database.transaction('meta', 'readonly').objectStore('meta').get('main');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function saveMeta(database, m) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put(m, 'main');
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  });
+}
+function serializeCard(c) {
+  return {
+    ...c,
+    due: c.due instanceof Date ? c.due.toISOString() : c.due,
+    last_review: c.last_review instanceof Date ? c.last_review.toISOString() : c.last_review,
+  };
+}
+function deserializeCard(raw) {
+  return {
+    ...raw,
+    due: toDate(raw.due),
+    last_review: raw.last_review ? toDate(raw.last_review) : undefined,
+  };
+}
+
+/* ============ 加载词库 ============ */
+async function loadPool() {
+  const errors = [];
+  for (const path of POOL_CANDIDATES) {
+    try {
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) {
+        errors.push(`${path} → HTTP ${res.status}`);
+        continue;
+      }
+      const data = await res.json();
+      if (!data || !Array.isArray(data.words)) {
+        errors.push(`${path} → 格式不对（缺少 words 数组）`);
+        continue;
+      }
+      const byId = new Map();
+      for (const w of data.words) byId.set(String(w.id), w);
+      console.log(`✅ pool.json 已加载: ${path}, ${data.words.length} 词`);
+      return { words: data.words, byId, path };
+    } catch (err) {
+      errors.push(`${path} → ${err.message}`);
+    }
+  }
+  throw new Error(
+    '找不到 dict/pool.json\n\n尝试过的路径:\n' +
+    errors.map(e => '  - ' + e).join('\n') +
+    '\n\n请确认：\n' +
+    '1. 你已用 build_pool.html 下载了 pool.json\n' +
+    '2. 上传到 GitHub 后路径是 仓库根目录/dict/pool.json\n' +
+    '3. 如果是本地双击，浏览器会拦截 fetch，需要部署到 GitHub Pages 或本地 HTTP 服务'
+  );
+}
+
+/* ============ 会话 ============ */
+async function buildSession() {
+  const now = new Date();
+  const today = ymd(now);
+
+  if (meta.lastNewDate !== today) {
+    meta.lastNewDate = today;
+    meta.newDoneToday = 0;
+    await saveMeta(db, meta);
+  }
+
+  const due = cards
+    .filter(c => Number(c.state) !== Number(State.New) && toDate(c.due) <= now && pool.byId.has(String(c.id)))
+    .sort((a, b) => toDate(a.due) - toDate(b.due))
+    .slice(0, MAX_REVIEW_PER_SESSION);
+
+  const remainNew = Math.max(0, meta.newPerDay - meta.newDoneToday);
+  const seen = new Set(cards.map(c => String(c.id)));
+  const unseen = pool.words.filter(w => !seen.has(String(w.id)));
+  const picked = sample(unseen, remainNew);
+
+  const queue = [];
+  let di = 0, pi = 0;
+  while (di < due.length || pi < picked.length) {
+    for (let k = 0; k < 4 && di < due.length; k++) {
+      const c = due[di++];
+      queue.push({ card: c, entry: pool.byId.get(String(c.id)), isNew: false });
+    }
+    if (pi < picked.length) {
+      const w = picked[pi++];
+      const c = createEmptyCardFn(now);
+      c.id = String(w.id);
+      queue.push({ card: c, entry: w, isNew: true });
+    }
+  }
+  session = queue;
+}
+
+/* ============ 渲染 ============ */
+function render() {
+  const main = document.getElementById('main');
+  if (!current) {
+    main.innerHTML = `<div class="empty">今日任务完成 🎉</div>`;
+    updateHeader();
+    return;
+  }
+  const { entry, revealed } = current;
+  const morae = toMorae(entry.reading || '');
+  const pat = pitchPattern(morae, entry.pitch);
+  const showReading = entry.reading && entry.reading !== entry.word;
+
+  let html = `<div class="card">`;
+  html += `<div class="word">${escapeHtml(entry.word)}</div>`;
+  if (showReading) html += `<div class="reading">${escapeHtml(entry.reading)}</div>`;
+  if (pat) {
+    const spans = pat.morae.map((m, i) =>
+      `<span class="mora ${pat.seq[i] === 'H' ? 'hi' : 'lo'}">${escapeHtml(m)}</span>`
+    ).join('');
+    html += `<div class="pitch">${spans}<span class="pitch-num">[${entry.pitch}]</span></div>`;
+  }
+  if (revealed) {
+    html += renderBack(entry);
+  } else {
+    html += `<div class="hint">按空格或点击「显示答案」</div>`;
+  }
+  html += `</div>`;
+
+  if (revealed) {
+    html += `<div class="actions">
+      <button class="rate-again" data-rating="1">Again</button>
+      <button class="rate-hard"  data-rating="2">Hard</button>
+      <button class="rate-good"  data-rating="3">Good</button>
+      <button class="rate-easy"  data-rating="4">Easy</button>
+    </div>`;
+  } else {
+    html += `<div class="actions"><button class="primary" id="show">显示答案</button></div>`;
+  }
+
+  main.innerHTML = html;
+  bindEvents();
+  updateHeader();
+}
+
+function renderBack(entry) {
+  let html = `<div class="gloss">`;
+  const zh = entry.glossZh || [];
+  const en = entry.glossEn || [];
+  const list = zh.length ? zh : en;
+  if (list.length) {
+    html += `<ol>${list.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ol>`;
+  } else {
+    html += `<div style="color:var(--muted)">（暂无释义）</div>`;
+  }
+  html += `</div>`;
+  if (entry.pos && entry.pos.length) {
+    html += `<div class="pos">${entry.pos.map(escapeHtml).join(' · ')}</div>`;
+  }
+  if (entry.examples && entry.examples.length) {
+    html += `<div class="examples">`;
+    for (const ex of entry.examples) {
+      html += `<div class="example">${escapeHtml(ex.ja)}<div class="en">${escapeHtml(ex.en || '')}</div></div>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+
+function updateHeader() {
+  const remain = session.length + (current ? 1 : 0);
+  document.getElementById('progress').textContent =
+    `剩余 ${remain} 张 · ${schedulerMode === 'ts-fsrs' ? 'FSRS' : '兜底调度'}`;
+  const now = new Date();
+  const dueCount = cards.filter(c => Number(c.state) !== Number(State.New) && toDate(c.due) <= now).length;
+  document.getElementById('stats').textContent =
+    `待复习 ${dueCount} · 今日新词 ${meta.newDoneToday}/${meta.newPerDay}`;
+}
+
+function bindEvents() {
+  const showBtn = document.getElementById('show');
+  if (showBtn) showBtn.onclick = reveal;
+  document.querySelectorAll('[data-rating]').forEach(btn => {
+    btn.onclick = () => rate(parseInt(btn.dataset.rating, 10));
+  });
+}
+
+function reveal() {
+  if (!current || current.revealed) return;
+  current.revealed = true;
+  render();
+}
+
+/* ============ 评分 ============ */
+async function rate(rating) {
+  if (!current || !current.revealed) return;
+  const { card, entry, isNew } = current;
+  const now = new Date();
+  let updated;
+  try {
+    const scheduling = f.repeat(card, now);
+    const rec = scheduling[rating] || (scheduling.record && scheduling.record[rating]);
+    updated = rec && rec.card ? rec.card : scheduling.card;
+  } catch (err) {
+    console.error('调度出错:', err);
+    updated = { ...card, due: new Date(now.getTime() + 86400000), state: State.Review };
+  }
+  updated.id = String(entry.id);
+
+  await putCard(db, serializeCard(updated));
+  const idx = cards.findIndex(c => String(c.id) === updated.id);
+  if (idx >= 0) cards[idx] = updated; else cards.push(updated);
+  cardMap.set(updated.id, updated);
+
+  if (isNew) {
+    meta.newDoneToday++;
+    await saveMeta(db, meta);
+  }
+
+  if (rating === Rating.Again) {
+    session.push({ card: updated, entry, isNew: false });
+  }
+
+  nextCard();
+}
+
+function nextCard() {
+  current = session.shift() || null;
+  if (current) current.revealed = false;
+  render();
+}
+
+/* ============ 初始化 ============ */
+async function init() {
+  try {
+    document.getElementById('main').innerHTML =
+      `<div class="empty" id="loading">1/4 加载调度器…</div>`;
+    await loadScheduler();
+
+    document.getElementById('main').innerHTML =
+      `<div class="empty" id="loading">2/4 加载词库 dict/pool.json…</div>`;
+    pool = await loadPool();
+
+    document.getElementById('main').innerHTML =
+      `<div class="empty" id="loading">3/4 加载学习进度…</div>`;
+    db = await openDB();
+    const raw = await loadAllCards(db);
+    cards = raw.map(deserializeCard);
+    cardMap = new Map(cards.map(c => [String(c.id), c]));
+
+    meta = await loadMeta(db);
+    if (!meta) meta = { newPerDay: DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
+    if (typeof meta.newPerDay !== 'number') meta.newPerDay = DEFAULT_NEW_PER_DAY;
+
+    document.getElementById('main').innerHTML =
+      `<div class="empty" id="loading">4/4 准备今日队列…</div>`;
+    await buildSession();
+    nextCard();
+  } catch (err) {
+    console.error(err);
+    showFatal('启动失败', (err && err.stack) || String(err));
+  }
+}
+
+/* ============ 键盘 ============ */
+document.addEventListener('keydown', (e) => {
+  if (!current) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (!current.revealed) reveal();
+  } else if (current.revealed && ['1','2','3','4'].includes(e.key)) {
+    rate(parseInt(e.key, 10));
+  }
+});
+
+init();
+</script>
+</body>
+</html>
