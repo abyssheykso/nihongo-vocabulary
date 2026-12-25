@@ -62,6 +62,8 @@
   .rate-hard{border-color:#fde68a;color:var(--hard)}
   .rate-good{border-color:#bbf7d0;color:var(--good)}
   .rate-easy{border-color:#bae6fd;color:var(--easy)}
+  .rate-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px}
+  .rate-btn .sub{font-size:11px;color:var(--muted);font-weight:400}
   .empty{text-align:center;color:var(--muted);padding:48px 0}
   .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
   .error-box{
@@ -99,8 +101,6 @@
   .detail-meta,.detail-pos{font-size:12px;color:var(--muted);margin-bottom:8px}
   .detail-muted{font-size:13px;color:var(--muted);line-height:1.6}
   .detail-ai{font-size:14px;line-height:1.7;white-space:pre-wrap}
-  .wk-block{margin-bottom:10px}
-  .wk-pos{font-size:12px;color:var(--accent);margin-bottom:2px;font-weight:600}
   .wk-text{font-size:13px;line-height:1.85;white-space:pre-wrap}
   .conj-table{width:100%;border-collapse:collapse;font-size:13px}
   .conj-table th{
@@ -108,21 +108,32 @@
     padding:4px 8px 4px 0;white-space:nowrap;vertical-align:top;width:96px;
   }
   .conj-table td{padding:4px 0;line-height:1.6}
-  .meaning-block{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed var(--line)}
-  .meaning-block:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
-  .meaning-pos{display:inline-block;font-size:11px;background:var(--accent);color:#fff;border-radius:4px;padding:1px 6px;margin-bottom:6px}
-  .meaning-zh{font-size:14px;font-weight:500;margin-bottom:6px}
-  .meaning-examples{margin-top:6px;padding-left:12px;border-left:2px solid var(--line)}
-  .meaning-example{font-size:13px;line-height:1.6;margin-bottom:4px}
-  .meaning-example .zh{color:var(--muted);font-size:12px}
+  .meaning-block{
+    background:#fff;border:1px solid var(--line);border-radius:10px;
+    padding:12px;margin-bottom:10px;
+  }
+  .meaning-block:last-child{margin-bottom:0}
+  .meaning-pos{
+    display:inline-block;font-size:11px;background:var(--accent);color:#fff;
+    border-radius:4px;padding:1px 6px;margin-bottom:6px;margin-right:6px;
+  }
+  .meaning-zh{font-size:14px;font-weight:500;margin-bottom:6px;line-height:1.5}
+  .meaning-examples{
+    margin-top:8px;padding-left:10px;border-left:2px solid var(--line);
+  }
+  .meaning-example{font-size:13px;line-height:1.6;margin-bottom:6px}
+  .meaning-example:last-child{margin-bottom:0}
+  .meaning-example .sub{color:var(--muted);font-size:12px;margin-top:2px}
   .modal-overlay{
     position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:110;
     display:flex;align-items:center;justify-content:center;padding:16px;
   }
   .modal{
     background:#fff;border-radius:16px;padding:20px;width:min(640px,100%);
-    max-height:90vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.18);
+    max-height:85vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.18);
+    display:flex;flex-direction:column;
   }
+  .modal.wide{width:min(720px,100%);height:82vh;overflow:hidden}
   .field{margin-bottom:12px}
   .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
   .field input,.field select{
@@ -134,12 +145,29 @@
     background:#f9fafb;border:1px solid var(--line);border-radius:8px;
     padding:10px;white-space:pre-wrap;word-break:break-word;
   }
-  .word-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-  .word-chip{
-    background:#f3f4f6;border:1px solid var(--line);border-radius:999px;
-    padding:4px 12px;font-size:13px;cursor:pointer;
+  /* 单词本内部布局 */
+  .wb-toolbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .wb-toolbar input{flex:1;min-width:140px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+  .wb-toolbar select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+  .wb-scroll{
+    flex:1;overflow-y:auto;border:1px solid var(--line);border-radius:10px;
+    background:#f9fafb;padding:8px;min-height:200px;
   }
-  .word-chip:hover{background:#e5e7eb}
+  .wb-row{
+    display:flex;justify-content:space-between;align-items:center;gap:10px;
+    background:#fff;border:1px solid var(--line);border-radius:8px;
+    padding:8px 12px;margin-bottom:6px;cursor:pointer;
+  }
+  .wb-row:hover{background:#f3f4f6}
+  .wb-row-main{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0}
+  .wb-word{font-weight:600;font-size:15px}
+  .wb-reading{font-size:12px;color:var(--muted)}
+  .wb-gloss{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+  .wb-badge{font-size:11px;padding:2px 6px;border-radius:999px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+  .wb-badge.due{background:#fee2e2;color:#991b1b}
+  .wb-badge.mastered{background:#dcfce7;color:#166534}
+  .wb-pager{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)}
+  .wb-pager button{padding:6px 12px}
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
     .drawer{padding:16px}
@@ -175,12 +203,26 @@
 
 <!-- 已背单词弹窗 -->
 <div id="wordbookOverlay" class="modal-overlay hidden">
-  <div class="modal">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <h2 style="margin:0;font-size:18px">已背单词</h2>
+  <div class="modal wide">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2 style="margin:0;font-size:18px" id="wbTitle">已背单词</h2>
       <button class="icon-btn" id="wordbookClose">✕</button>
     </div>
-    <div id="wordbookContent" class="detail-muted">加载中…</div>
+    <div class="wb-toolbar">
+      <input id="wbSearch" placeholder="搜索单词 / 读音 / 释义…">
+      <select id="wbFilter">
+        <option value="all">全部</option>
+        <option value="due">待复习</option>
+        <option value="learning">学习中</option>
+        <option value="mastered">较熟练</option>
+      </select>
+    </div>
+    <div class="wb-scroll" id="wbList"></div>
+    <div class="wb-pager">
+      <button id="wbPrev">上一页</button>
+      <span id="wbPageInfo">1 / 1</span>
+      <button id="wbNext">下一页</button>
+    </div>
   </div>
 </div>
 
@@ -219,7 +261,7 @@
       <input id="setModel" placeholder="gpt-4o-mini">
     </div>
     <div class="field">
-      <label>CORS 代理（可选，例句兜底用）</label>
+      <label>CORS 代理（可选，Tatoeba/Jisho 兜底用）</label>
       <input id="setCorsProxy" placeholder="https://api.allorigins.win/raw?url=">
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
@@ -313,7 +355,7 @@ const API_PROVIDERS = {
         },
         body: JSON.stringify({
           model,
-          max_tokens: 1024,
+          max_tokens: 1200,
           system: systemPrompt,
           messages: [{ role: 'user', content: userPrompt }],
         }),
@@ -385,6 +427,12 @@ let createEmptyCardFn = null;
 const detailCache = new Map();
 const exampleCache = new Map();
 
+/* 单词本分页状态 */
+let wbPage = 1;
+const WB_PAGE_SIZE = 20;
+let wbQuery = '';
+let wbFilter = 'all';
+
 /* ============ 设置 / 缓存 ============ */
 function loadSettings() {
   const defaults = {
@@ -411,8 +459,8 @@ function loadAICache() {
 function saveAICache(cache) {
   try {
     const keys = Object.keys(cache);
-    if (keys.length > 200) {
-      for (let i = 0; i < keys.length - 150; i++) delete cache[keys[i]];
+    if (keys.length > 250) {
+      for (let i = 0; i < keys.length - 200; i++) delete cache[keys[i]];
     }
     localStorage.setItem(AI_CACHE_KEY, JSON.stringify(cache));
   } catch (e) { console.warn('AI 缓存写入失败', e); }
@@ -474,6 +522,56 @@ function proxify(url) {
   return p + encodeURIComponent(url);
 }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function fetchWithTimeout(url, options = {}, ms = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { ...options, signal: ctrl.signal })
+    .finally(() => clearTimeout(timer));
+}
+
+/* JMdict POS -> 中文词性 */
+const JM_POS_MAP = {
+  'n': '名词', 'pn': '代词', 'adv': '副词', 'adj-na': '形容动词',
+  'adj-i': 'い形容词', 'adj-ix': 'い形容词', 'v1': '一段动词', 'v1-s': '一段动词',
+  'v5r': '五段动词', 'v5r-i': '五段动词', 'v5u': '五段动词', 'v5u-s': '五段动词',
+  'v5k': '五段动词', 'v5k-s': '五段动词', 'v5g': '五段动词', 'v5s': '五段动词',
+  'v5t': '五段动词', 'v5n': '五段动词', 'v5b': '五段动词', 'v5m': '五段动词',
+  'vk': 'カ变动词', 'vs-i': 'サ变动词', 'vs-s': 'サ变动词',
+  'vi': '自动词', 'vt': '他动词', 'exp': '惯用表达', 'int': '感叹词',
+  'conj': '接续词', 'prep': '介词', 'prt': '助词', 'aux': '助动词',
+  'aux-v': '助动词', 'num': '数词', 'ctr': '量词', 'unc': '未分类',
+};
+function mapJmPos(posList) {
+  const out = new Set();
+  for (const p of posList || []) {
+    if (JM_POS_MAP[p]) out.add(JM_POS_MAP[p]);
+    else if (p) out.add(p);
+  }
+  return [...out];
+}
+function mapJishoPos(posList) {
+  const out = new Set();
+  for (const raw of posList || []) {
+    const s = String(raw);
+    if (/^Noun/i.test(s)) out.add('名词');
+    else if (/^Godan verb/i.test(s)) out.add('五段动词');
+    else if (/^Ichidan verb/i.test(s)) out.add('一段动词');
+    else if (/^Suru verb/i.test(s)) out.add('サ变动词');
+    else if (/^Kuru verb/i.test(s)) out.add('カ变动词');
+    else if (/^Adjective \(い\)/i.test(s) || /I-adjective/i.test(s)) out.add('い形容词');
+    else if (/^Adjective \(な\)/i.test(s) || /Na-adjective/i.test(s)) out.add('形容动词');
+    else if (/^Adverb/i.test(s)) out.add('副词');
+    else if (/^Pronoun/i.test(s)) out.add('代词');
+    else if (/^Counter/i.test(s)) out.add('量词');
+    else if (/^Conjunction/i.test(s)) out.add('接续词');
+    else if (/^Expression/i.test(s)) out.add('惯用表达');
+    else if (/^Interjection/i.test(s)) out.add('感叹词');
+    else if (/Verb/i.test(s)) out.add('动词');
+    else if (/Adjective/i.test(s)) out.add('形容词');
+    else if (s) out.add(s);
+  }
+  return [...out];
+}
 
 /* ============ TS-FSRS 加载 ============ */
 async function loadScheduler() {
@@ -691,10 +789,10 @@ function render() {
 
   if (revealed) {
     html += `<div class="actions">
-      <button class="rate-again" data-rating="1">Again</button>
-      <button class="rate-hard"  data-rating="2">Hard</button>
-      <button class="rate-good"  data-rating="3">Good</button>
-      <button class="rate-easy"  data-rating="4">Easy</button>
+      <button class="rate-again rate-btn" data-rating="1">不认识<span class="sub">忘记 / 没印象</span></button>
+      <button class="rate-hard  rate-btn" data-rating="2">模糊<span class="sub">想了一下才记起</span></button>
+      <button class="rate-good  rate-btn" data-rating="3">记得<span class="sub">正常认出</span></button>
+      <button class="rate-easy  rate-btn" data-rating="4">熟练<span class="sub">秒答 / 太简单</span></button>
     </div>`;
   } else {
     html += `<div class="actions"><button class="primary" id="show">显示答案</button></div>`;
@@ -716,15 +814,9 @@ function renderBack(entry) {
     html += `<div style="color:var(--muted)">（暂无释义）</div>`;
   }
   html += `</div>`;
-  if (entry.pos && entry.pos.length) {
-    html += `<div class="pos">${entry.pos.map(escapeHtml).join(' · ')}</div>`;
-  }
-  if (entry.examples && entry.examples.length) {
-    html += `<div class="examples">`;
-    for (const ex of entry.examples) {
-      html += `<div class="example">${escapeHtml(ex.ja)}<div class="en">${escapeHtml(ex.en || '')}</div></div>`;
-    }
-    html += `</div>`;
+  const posZh = mapJmPos(entry.pos);
+  if (posZh.length) {
+    html += `<div class="pos">${posZh.map(escapeHtml).join(' · ')}</div>`;
   }
   return html;
 }
@@ -939,7 +1031,7 @@ function openDetail(entry) {
   body.innerHTML = renderDetailBase(entry) +
     renderConjugation(entry) + `
     <section class="detail-section">
-      <h3>例句与详细释义（联网获取）</h3>
+      <h3>联网释义与例句（按词性分类）</h3>
       <div id="exBox" class="detail-muted">加载中…</div>
     </section>
     <section class="detail-section">
@@ -947,36 +1039,59 @@ function openDetail(entry) {
       <div id="wkBox" class="detail-muted">加载中…</div>
     </section>
     <section class="detail-section">
-      <h3>AI 用法解析</h3>
-      <div id="aiBox" class="detail-muted">点击下方按钮生成</div>
-      <div style="margin-top:8px"><button id="aiBtn" class="primary">AI 解析</button></div>
+      <h3>AI 深度解析</h3>
+      <div id="aiBox" class="detail-muted">点击下方按钮生成（按词性整理完整中文多义+例句）</div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="aiBtn" class="primary">AI 生成多义项+词性+例句</button>
+        <button id="aiUsageBtn">AI 用法与近义辨析</button>
+      </div>
     </section>
   `;
 
   document.getElementById('drawerOverlay').classList.remove('hidden');
-  loadExamplesInto(entry, document.getElementById('exBox'));
+  loadOnlineDetailInto(entry, document.getElementById('exBox'));
   loadWiktionaryInto(entry, document.getElementById('wkBox'));
 
   const aiBox = document.getElementById('aiBox');
   const aiBtn = document.getElementById('aiBtn');
-  const cacheKey = `ai:usage:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
-  const cached = loadAICache()[cacheKey];
-  if (cached) {
-    aiBox.textContent = cached;
+  const aiUsageBtn = document.getElementById('aiUsageBtn');
+
+  const cacheKeyDetail = `ai:detail:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
+  const cacheKeyUsage = `ai:usage:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
+  const cache = loadAICache();
+  if (cache[cacheKeyDetail]) {
+    aiBox.textContent = cache[cacheKeyDetail];
+    aiBox.className = 'detail-ai';
+  } else if (cache[cacheKeyUsage]) {
+    aiBox.textContent = cache[cacheKeyUsage];
     aiBox.className = 'detail-ai';
   }
+
   aiBtn.onclick = async () => {
-    aiBtn.disabled = true;
-    aiBox.textContent = 'AI 思考中…';
+    aiBtn.disabled = true; aiUsageBtn.disabled = true;
+    aiBox.textContent = 'AI 正在整理详细义项与例句…';
     aiBox.className = 'detail-muted';
     try {
-      const text = await askAI(entry);
+      const text = await askAIDetail(entry);
       aiBox.textContent = text;
       aiBox.className = 'detail-ai';
     } catch (err) {
       aiBox.textContent = 'AI 调用失败：' + err.message;
       aiBox.className = 'detail-muted';
-    } finally { aiBtn.disabled = false; }
+    } finally { aiBtn.disabled = false; aiUsageBtn.disabled = false; }
+  };
+  aiUsageBtn.onclick = async () => {
+    aiBtn.disabled = true; aiUsageBtn.disabled = true;
+    aiBox.textContent = 'AI 思考中…';
+    aiBox.className = 'detail-muted';
+    try {
+      const text = await askAIUsage(entry);
+      aiBox.textContent = text;
+      aiBox.className = 'detail-ai';
+    } catch (err) {
+      aiBox.textContent = 'AI 调用失败：' + err.message;
+      aiBox.className = 'detail-muted';
+    } finally { aiBtn.disabled = false; aiUsageBtn.disabled = false; }
   };
 }
 
@@ -1003,15 +1118,23 @@ function renderDetailBase(entry) {
   if (entry.freq != null) metaParts.push('汉字频率 ' + entry.freq);
   if (entry.tier != null) metaParts.push('tier ' + entry.tier);
   if (metaParts.length) html += `<div class="detail-meta">${metaParts.map(escapeHtml).join(' · ')}</div>`;
-  if (entry.pos && entry.pos.length) {
-    html += `<div class="detail-pos">${entry.pos.map(escapeHtml).join(' · ')}</div>`;
-  }
 
-  html += `<h3>本地中文释义</h3>`;
-  if (entry.glossZh && entry.glossZh.length) {
-    html += `<ul class="detail-list">${entry.glossZh.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>`;
+  const posZh = mapJmPos(entry.pos);
+  if (posZh.length) {
+    html += `<h3>本地中文释义</h3>`;
+    html += `<div class="meaning-block">
+      <div>${posZh.map(p => `<span class="meaning-pos">${escapeHtml(p)}</span>`).join('')}</div>
+      ${entry.glossZh && entry.glossZh.length
+        ? `<ul class="detail-list">${entry.glossZh.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>`
+        : `<div class="detail-muted">（无本地中文释义）</div>`}
+    </div>`;
   } else {
-    html += `<div class="detail-muted">（无本地中文释义）</div>`;
+    html += `<h3>本地中文释义</h3>`;
+    if (entry.glossZh && entry.glossZh.length) {
+      html += `<ul class="detail-list">${entry.glossZh.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>`;
+    } else {
+      html += `<div class="detail-muted">（无本地中文释义）</div>`;
+    }
   }
 
   if (entry.glossEn && entry.glossEn.length) {
@@ -1022,121 +1145,170 @@ function renderDetailBase(entry) {
   return html;
 }
 
-/* ---------- 例句与联网释义（wohi API，支持 CORS） ---------- */
-async function fetchWohi(word) {
-  const key = 'wohi:' + word;
-  if (exampleCache.has(key)) return exampleCache.get(key);
-
-  const url = 'https://wohi.applicat.cloud/api/ja';
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ word, scope: 'words' }),
-  });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const data = await res.json();
-  exampleCache.set(key, data);
-  return data;
-}
-
-async function fetchTatoebaWithRetry(word) {
+/* ---------- 联网释义与例句（Jisho + Tatoeba，修复 400） ---------- */
+async function fetchTatoeba(word) {
   const key = 'tatoeba:' + word;
   if (exampleCache.has(key)) return exampleCache.get(key);
 
-  const url = `https://api.tatoeba.org/unstable/sentences?lang=jpn&q=${encodeURIComponent(word)}&trans=eng&limit=5`;
+  const urls = [
+    `https://api.tatoeba.org/unstable/sentences?lang=jpn&q=${encodeURIComponent(word)}&trans=cmn,eng&limit=5`,
+    `https://api.tatoeba.org/unstable/sentences?lang=jpn&q=${encodeURIComponent(word)}&trans=eng&limit=5`,
+  ];
+
   let lastErr;
-  for (let i = 0; i < 3; i++) {
-    try {
-      const res = await fetch(url);
-      if (res.status === 408 || res.status === 429) {
-        await sleep(1500 * (i + 1));
-        continue;
-      }
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      const results = data.data || data.results || [];
-      const examples = [];
-      for (const r of results) {
-        const text = r.text || (r.sentence && r.sentence.text);
-        if (!text) continue;
-        const trans = r.translations || (r.sentence && r.sentence.translations) || [];
-        let en = '';
-        for (const t of trans) {
-          if (t.lang === 'eng' || t.language === 'eng') {
-            en = t.text || (t.sentence && t.sentence.text) || '';
-            break;
-          }
-          if (!en) en = t.text || '';
+  for (const url of urls) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        let res;
+        try {
+          res = await fetchWithTimeout(url, {}, 7000);
+        } catch (e) {
+          const proxied = proxify(url);
+          if (!proxied) throw e;
+          res = await fetchWithTimeout(proxied, {}, 9000);
         }
-        examples.push({ ja: text, en });
-        if (examples.length >= 5) break;
+        if (res.status === 408 || res.status === 429) {
+          await sleep(1000 * (attempt + 1));
+          continue;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const results = data.data || data.results || [];
+        const examples = [];
+        for (const r of results) {
+          const text = r.text || (r.sentence && r.sentence.text);
+          if (!text) continue;
+          const trans = r.translations || (r.sentence && r.sentence.translations) || [];
+          let zh = '', en = '';
+          for (const t of trans) {
+            if (!t || typeof t === 'string') continue;
+            const lang = String(t.lang || t.language || '').toLowerCase();
+            const tt = t.text || (t.sentence && t.sentence.text) || '';
+            if (!tt) continue;
+            if (!zh && (lang.startsWith('cmn') || lang.startsWith('zho') || lang.startsWith('zh'))) zh = tt;
+            if (!en && lang.startsWith('eng')) en = tt;
+          }
+          examples.push({ ja: text, zh, en });
+          if (examples.length >= 5) break;
+        }
+        exampleCache.set(key, examples);
+        return examples;
+      } catch (e) {
+        lastErr = e;
+        await sleep(600);
       }
-      exampleCache.set(key, examples);
-      return examples;
-    } catch (e) {
-      lastErr = e;
-      await sleep(1000 * (i + 1));
     }
   }
-  throw lastErr;
+  throw lastErr || new Error('Tatoeba 请求失败');
 }
 
-async function loadExamplesInto(entry, box) {
-  box.textContent = '加载中…';
+async function fetchJisho(word) {
+  const key = 'jisho:' + word;
+  if (exampleCache.has(key)) return exampleCache.get(key);
+
+  const url = `https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(word)}`;
+  let res;
+  try {
+    res = await fetchWithTimeout(url, {}, 7000);
+  } catch (e) {
+    const proxied = proxify(url);
+    if (!proxied) throw e;
+    res = await fetchWithTimeout(proxied, {}, 9000);
+  }
+  if (!res.ok) throw new Error('Jisho HTTP ' + res.status);
+  const data = await res.json();
+  const list = data && Array.isArray(data.data) ? data.data : [];
+  exampleCache.set(key, list);
+  return list;
+}
+
+async function loadOnlineDetailInto(entry, box) {
+  box.textContent = '正在联网获取词性与例句…';
   box.className = 'detail-muted';
 
-  // 优先尝试 wohi API（中文释义+词性+中文例句）
-  try {
-    const data = await fetchWohi(entry.word);
-    const entries = data.entries || [];
-    if (entries.length) {
-      let html = '';
-      for (const ent of entries) {
-        const meanings = ent.meanings || [];
-        for (const m of meanings) {
-          const pos = m.pos || ent.pos || '';
-          const zh = m.zh || '';
-          const examples = ent.examples || [];
-          html += `<div class="meaning-block">`;
-          if (pos) html += `<span class="meaning-pos">${escapeHtml(pos)}</span>`;
-          html += `<div class="meaning-zh">${escapeHtml(zh)}</div>`;
-          if (examples.length) {
-            html += `<div class="meaning-examples">`;
-            for (const ex of examples.slice(0, 3)) {
-              html += `<div class="meaning-example">${escapeHtml(ex.ja)}<div class="zh">${escapeHtml(ex.zh || '')}</div></div>`;
-            }
-            html += `</div>`;
-          }
-          html += `</div>`;
-        }
+  const [tatoebaRes, jishoRes] = await Promise.allSettled([
+    fetchTatoeba(entry.word),
+    fetchJisho(entry.word),
+  ]);
+
+  const examples = tatoebaRes.status === 'fulfilled' ? tatoebaRes.value : [];
+  const jishoList = jishoRes.status === 'fulfilled' ? jishoRes.value : [];
+
+  // 找最匹配的 Jisho entry
+  let matched = jishoList.find(item => {
+    const forms = (item.japanese || []).map(j => j.word || j.reading);
+    return forms.includes(entry.word);
+  }) || jishoList[0] || null;
+
+  const blocks = [];
+
+  if (matched && Array.isArray(matched.senses) && matched.senses.length) {
+    for (const sense of matched.senses) {
+      const posZh = mapJishoPos(sense.parts_of_speech);
+      const defs = sense.english_definitions || [];
+      if (!posZh.length && !defs.length) continue;
+
+      // 中文释义回退：如果只有 1 个 sense，可以用本地 glossZh；多义项显示本地中文+英文
+      let zhLine = '';
+      if (entry.glossZh && entry.glossZh.length && blocks.length === 0) {
+        zhLine = entry.glossZh.join('；');
       }
-      if (html) {
-        box.className = '';
-        box.innerHTML = html;
-        return;
-      }
+      const enLine = defs.join('；');
+
+      blocks.push({
+        pos: posZh.join(' / ') || mapJmPos(entry.pos).join(' / ') || '释义',
+        zh: zhLine || enLine,
+        en: zhLine ? enLine : '',
+        examples: [],
+      });
     }
-  } catch (e) {
-    console.warn('wohi API 失败，回退 Tatoeba:', e);
   }
 
-  // 回退 Tatoeba
-  try {
-    const examples = await fetchTatoebaWithRetry(entry.word);
-    if (!examples.length) {
-      box.textContent = '未找到例句';
-      box.className = 'detail-muted';
-      return;
-    }
-    box.className = '';
-    box.innerHTML = examples.map(ex =>
-      `<div class="example">${escapeHtml(ex.ja)}<div class="en">${escapeHtml(ex.en)}</div></div>`
-    ).join('');
-  } catch (err) {
-    box.textContent = '例句加载失败：' + err.message +
-      (settings.corsProxy ? '' : '（可在设置中填写 CORS 代理后重试）');
-    box.className = 'detail-muted';
+  // 如果 Jisho 没有结果，直接用本地释义
+  if (!blocks.length) {
+    blocks.push({
+      pos: mapJmPos(entry.pos).join(' / ') || '释义',
+      zh: (entry.glossZh || []).join('；') || (entry.glossEn || []).join('；') || '暂无释义',
+      en: (entry.glossZh && entry.glossZh.length) ? (entry.glossEn || []).join('；') : '',
+      examples: [],
+    });
   }
+
+  // 把例句分配到第一个或最匹配的 block 下
+  if (examples.length) {
+    blocks[0].examples = examples;
+  }
+
+  let html = '';
+  for (const b of blocks) {
+    html += `<div class="meaning-block">`;
+    if (b.pos) html += `<span class="meaning-pos">${escapeHtml(b.pos)}</span>`;
+    html += `<div class="meaning-zh">${escapeHtml(b.zh)}</div>`;
+    if (b.en && b.en !== b.zh) {
+      html += `<div class="detail-muted" style="margin-bottom:6px">${escapeHtml(b.en)}</div>`;
+    }
+    if (b.examples && b.examples.length) {
+      html += `<div class="meaning-examples">`;
+      for (const ex of b.examples) {
+        html += `<div class="meaning-example">
+          <div>${escapeHtml(ex.ja)}</div>
+          ${ex.zh ? `<div class="sub">${escapeHtml(ex.zh)}</div>` : (ex.en ? `<div class="sub">${escapeHtml(ex.en)}</div>` : '')}
+        </div>`;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // 若 Tatoeba 全部失败且 Jisho 也失败，给出提示
+  if (tatoebaRes.status === 'rejected' && jishoRes.status === 'rejected') {
+    html = `<div class="detail-muted">联网接口暂时不可用：${escapeHtml(tatoebaRes.reason?.message || jishoRes.reason?.message || '未知错误')}。<br>可在右上角 ⚙ 设置中填写 CORS 代理后重试，或使用下方 AI 解析。</div>`;
+  } else if (!examples.length && tatoebaRes.status === 'rejected') {
+    html += `<div class="detail-muted" style="margin-top:8px">例句获取失败：${escapeHtml(tatoebaRes.reason?.message || '')}（可在设置填 CORS 代理）</div>`;
+  }
+
+  box.className = '';
+  box.innerHTML = html;
 }
 
 /* ---------- Wiktionary（HTML 解析） ---------- */
@@ -1242,7 +1414,7 @@ async function fetchWiktionary(word) {
 
   const apiUrl = `https://ja.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(word)}&prop=text&format=json&origin=*&redirects=1`;
   try {
-    const res = await fetch(apiUrl);
+    const res = await fetchWithTimeout(apiUrl, {}, 8000);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if (data.error) throw new Error(data.error.info || data.error.code || 'API 错误');
@@ -1280,59 +1452,128 @@ async function loadWiktionaryInto(entry, box) {
 }
 
 /* ---------- AI ---------- */
-async function askAI(entry) {
+async function callAI(cacheKey, systemPrompt, userPrompt) {
   if (!settings.aiApiKey) throw new Error('请先在设置中填写 AI API Key');
   if (!settings.aiModel) throw new Error('请先在设置中填写 Model');
-  const provider = API_PROVIDERS[settings.aiProvider] || API_PROVIDERS.openai;
-  const baseURL = settings.aiBaseURL || provider.defaultBaseURL;
-
-  const cacheKey = `ai:usage:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
   const cache = loadAICache();
   if (cache[cacheKey]) return cache[cacheKey];
 
-  const systemPrompt = '你是专业的日语词汇教师，用简体中文解答。';
-  const userPrompt = `请用中文简洁解析日语词「${entry.word}」（读音：${entry.reading || ''}）。
-包括：1. 核心含义与常见用法；2. 容易混淆的近义词辨析；3. 一个自然例句及中文翻译。
-不要输出多余寒暄。`;
-
+  const provider = API_PROVIDERS[settings.aiProvider] || API_PROVIDERS.openai;
+  const baseURL = settings.aiBaseURL || provider.defaultBaseURL;
   const content = await provider.chat({
     baseURL, apiKey: settings.aiApiKey, model: settings.aiModel,
     systemPrompt, userPrompt,
   });
-
   cache[cacheKey] = content;
   saveAICache(cache);
   return content;
 }
 
-/* ============ 已背单词 ============ */
+async function askAIDetail(entry) {
+  const cacheKey = `ai:detail:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
+  const systemPrompt = '你是专业的日语词典编辑，用简体中文输出，结构清晰。';
+  const userPrompt = `请解析日语词「${entry.word}」（读音：${entry.reading || ''}）。
+按【词性】分组列出完整中文释义（如：名词、五段动词、形容词等），每个义项后附 1 个自然日文例句及中文翻译。
+如果存在常用惯用语或近义辨析，也简要补充。不要输出寒暄。`;
+  return callAI(cacheKey, systemPrompt, userPrompt);
+}
+
+async function askAIUsage(entry) {
+  const cacheKey = `ai:usage:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
+  const systemPrompt = '你是专业的日语词汇教师，用简体中文解答。';
+  const userPrompt = `请用中文简洁解析日语词「${entry.word}」（读音：${entry.reading || ''}）。
+包括：1. 核心含义与常见用法；2. 容易混淆的近义词辨析；3. 一个自然例句及中文翻译。
+不要输出多余寒暄。`;
+  return callAI(cacheKey, systemPrompt, userPrompt);
+}
+
+/* ============ 已背单词本（搜索 + 筛选 + 分页） ============ */
+function getLearnedEntries() {
+  const rows = [];
+  for (const c of cards) {
+    if (Number(c.state) === Number(State.New)) continue;
+    const entry = pool.byId.get(String(c.id));
+    if (!entry) continue;
+    const now = new Date();
+    const due = toDate(c.due);
+    const isDue = due <= now;
+    const isMastered = (c.stability || 0) >= 21 || (c.reps || 0) >= 4;
+    rows.push({ card: c, entry, isDue, isMastered });
+  }
+  rows.sort((a, b) => toDate(b.card.last_review || b.card.due) - toDate(a.card.last_review || a.card.due));
+  return rows;
+}
+
+function renderWordbook() {
+  const listEl = document.getElementById('wbList');
+  const titleEl = document.getElementById('wbTitle');
+  const pageInfo = document.getElementById('wbPageInfo');
+
+  let rows = getLearnedEntries();
+  const totalAll = rows.length;
+
+  const q = wbQuery.trim().toLowerCase();
+  if (q) {
+    rows = rows.filter(({ entry }) => {
+      const text = [
+        entry.word, entry.reading, ...(entry.glossZh || []), ...(entry.glossEn || [])
+      ].join(' ').toLowerCase();
+      return text.includes(q);
+    });
+  }
+  if (wbFilter === 'due') rows = rows.filter(r => r.isDue);
+  else if (wbFilter === 'learning') rows = rows.filter(r => !r.isMastered);
+  else if (wbFilter === 'mastered') rows = rows.filter(r => r.isMastered);
+
+  titleEl.textContent = `已背单词（共 ${totalAll}，筛选 ${rows.length}）`;
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / WB_PAGE_SIZE));
+  if (wbPage > totalPages) wbPage = totalPages;
+  if (wbPage < 1) wbPage = 1;
+
+  const start = (wbPage - 1) * WB_PAGE_SIZE;
+  const pageRows = rows.slice(start, start + WB_PAGE_SIZE);
+
+  if (!pageRows.length) {
+    listEl.innerHTML = `<div class="detail-muted" style="padding:24px;text-align:center">没有匹配的单词</div>`;
+  } else {
+    listEl.innerHTML = pageRows.map(({ entry, card, isDue, isMastered }) => {
+      const gloss = (entry.glossZh && entry.glossZh.length ? entry.glossZh : entry.glossEn || []).join('；');
+      const badgeClass = isMastered ? 'wb-badge mastered' : (isDue ? 'wb-badge due' : 'wb-badge');
+      const badgeText = isMastered ? '熟练' : (isDue ? '待复习' : '学习中');
+      return `<div class="wb-row" data-id="${escapeHtml(entry.id)}">
+        <div class="wb-row-main">
+          <span class="wb-word">${escapeHtml(entry.word)}</span>
+          ${entry.reading && entry.reading !== entry.word ? `<span class="wb-reading">${escapeHtml(entry.reading)}</span>` : ''}
+          <span class="wb-gloss">${escapeHtml(gloss)}</span>
+        </div>
+        <span class="${badgeClass}">${badgeText}</span>
+      </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('.wb-row').forEach(row => {
+      row.onclick = () => {
+        const entry = pool.byId.get(String(row.dataset.id));
+        if (entry) {
+          document.getElementById('wordbookOverlay').classList.add('hidden');
+          openDetail(entry);
+        }
+      };
+    });
+  }
+
+  pageInfo.textContent = `${wbPage} / ${totalPages}`;
+  document.getElementById('wbPrev').disabled = wbPage <= 1;
+  document.getElementById('wbNext').disabled = wbPage >= totalPages;
+}
+
 function openWordbook() {
-  const content = document.getElementById('wordbookContent');
-  const learned = cards.filter(c => Number(c.state) !== Number(State.New));
-  if (!learned.length) {
-    content.innerHTML = '<div class="detail-muted">还没有背过的单词，先开始学几个吧。</div>';
-    document.getElementById('wordbookOverlay').classList.remove('hidden');
-    return;
-  }
-  const words = learned
-    .map(c => pool.byId.get(String(c.id)))
-    .filter(Boolean)
-    .slice(0, 200);
-  let html = `<div class="word-list">`;
-  for (const w of words) {
-    html += `<span class="word-chip" data-word="${escapeHtml(w.word)}">${escapeHtml(w.word)}</span>`;
-  }
-  html += `</div>`;
-  content.innerHTML = html;
-  content.querySelectorAll('.word-chip').forEach(chip => {
-    chip.onclick = () => {
-      const w = pool.words.find(x => x.word === chip.dataset.word);
-      if (w) {
-        document.getElementById('wordbookOverlay').classList.add('hidden');
-        openDetail(w);
-      }
-    };
-  });
+  wbPage = 1;
+  wbQuery = '';
+  wbFilter = 'all';
+  document.getElementById('wbSearch').value = '';
+  document.getElementById('wbFilter').value = 'all';
+  renderWordbook();
   document.getElementById('wordbookOverlay').classList.remove('hidden');
 }
 
@@ -1366,6 +1607,7 @@ function applySettingsFromUI() {
     saveMeta(db, meta);
   }
   closeSettings();
+  updateHeader();
 }
 
 document.getElementById('setProvider').onchange = (e) => {
@@ -1445,6 +1687,7 @@ document.getElementById('settingsSave').onclick = applySettingsFromUI;
 document.getElementById('settingsOverlay').onclick = (e) => {
   if (e.target.id === 'settingsOverlay') closeSettings();
 };
+
 document.getElementById('wordbookBtn').onclick = openWordbook;
 document.getElementById('wordbookClose').onclick = () => {
   document.getElementById('wordbookOverlay').classList.add('hidden');
@@ -1452,6 +1695,19 @@ document.getElementById('wordbookClose').onclick = () => {
 document.getElementById('wordbookOverlay').onclick = (e) => {
   if (e.target.id === 'wordbookOverlay') document.getElementById('wordbookOverlay').classList.add('hidden');
 };
+document.getElementById('wbSearch').oninput = (e) => {
+  wbQuery = e.target.value;
+  wbPage = 1;
+  renderWordbook();
+};
+document.getElementById('wbFilter').onchange = (e) => {
+  wbFilter = e.target.value;
+  wbPage = 1;
+  renderWordbook();
+};
+document.getElementById('wbPrev').onclick = () => { wbPage--; renderWordbook(); };
+document.getElementById('wbNext').onclick = () => { wbPage++; renderWordbook(); };
+
 document.getElementById('drawerClose').onclick = () => {
   document.getElementById('drawerOverlay').classList.add('hidden');
 };
