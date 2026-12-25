@@ -90,8 +90,11 @@
   .drawer-word{font-size:32px;font-weight:600}
   .drawer-reading{font-size:15px;color:var(--muted);margin-top:4px}
   .drawer-body{padding-top:12px}
-  .detail-section{margin-bottom:20px}
-  .detail-section h3{font-size:14px;color:var(--muted);margin:0 0 8px;font-weight:600}
+  .detail-section{
+    background:#f9fafb;border:1px solid var(--line);border-radius:12px;
+    padding:16px;margin-bottom:16px;
+  }
+  .detail-section h3{font-size:14px;color:var(--muted);margin:0 0 10px;font-weight:600}
   .detail-list{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
   .detail-meta,.detail-pos{font-size:12px;color:var(--muted);margin-bottom:8px}
   .detail-muted{font-size:13px;color:var(--muted);line-height:1.6}
@@ -105,12 +108,19 @@
     padding:4px 8px 4px 0;white-space:nowrap;vertical-align:top;width:96px;
   }
   .conj-table td{padding:4px 0;line-height:1.6}
+  .meaning-block{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+  .meaning-block:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+  .meaning-pos{display:inline-block;font-size:11px;background:var(--accent);color:#fff;border-radius:4px;padding:1px 6px;margin-bottom:6px}
+  .meaning-zh{font-size:14px;font-weight:500;margin-bottom:6px}
+  .meaning-examples{margin-top:6px;padding-left:12px;border-left:2px solid var(--line)}
+  .meaning-example{font-size:13px;line-height:1.6;margin-bottom:4px}
+  .meaning-example .zh{color:var(--muted);font-size:12px}
   .modal-overlay{
     position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:110;
     display:flex;align-items:center;justify-content:center;padding:16px;
   }
   .modal{
-    background:#fff;border-radius:16px;padding:20px;width:min(560px,100%);
+    background:#fff;border-radius:16px;padding:20px;width:min(640px,100%);
     max-height:90vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.18);
   }
   .field{margin-bottom:12px}
@@ -124,6 +134,12 @@
     background:#f9fafb;border:1px solid var(--line);border-radius:8px;
     padding:10px;white-space:pre-wrap;word-break:break-word;
   }
+  .word-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .word-chip{
+    background:#f3f4f6;border:1px solid var(--line);border-radius:999px;
+    padding:4px 12px;font-size:13px;cursor:pointer;
+  }
+  .word-chip:hover{background:#e5e7eb}
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
     .drawer{padding:16px}
@@ -135,6 +151,7 @@
   <div id="progress">加载中…</div>
   <div class="header-right">
     <div class="stats" id="stats"></div>
+    <button class="icon-btn" id="wordbookBtn" title="已背单词">📖</button>
     <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
   </div>
 </header>
@@ -156,12 +173,28 @@
   </div>
 </div>
 
+<!-- 已背单词弹窗 -->
+<div id="wordbookOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0;font-size:18px">已背单词</h2>
+      <button class="icon-btn" id="wordbookClose">✕</button>
+    </div>
+    <div id="wordbookContent" class="detail-muted">加载中…</div>
+  </div>
+</div>
+
 <!-- 设置弹窗 -->
 <div id="settingsOverlay" class="modal-overlay hidden">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <h2 style="margin:0;font-size:18px">设置</h2>
       <button class="icon-btn" id="settingsClose">✕</button>
+    </div>
+
+    <div class="field">
+      <label>每日新词数量</label>
+      <input id="setNewPerDay" type="number" min="1" max="100" value="10">
     </div>
 
     <div class="field">
@@ -228,7 +261,7 @@ const DB_NAME = 'vocab-fsrs-v1';
 const DEFAULT_NEW_PER_DAY = 10;
 const MAX_REVIEW_PER_SESSION = 200;
 const POOL_CANDIDATES = ['dict/pool.json', './dict/pool.json', '/dict/pool.json', 'pool.json'];
-const SETTINGS_KEY = 'vocab_settings_v2';
+const SETTINGS_KEY = 'vocab_settings_v3';
 const AI_CACHE_KEY = 'vocab_ai_cache_v1';
 
 /* ============ AI 提供商 ============ */
@@ -350,10 +383,12 @@ let State = { New:0, Learning:1, Review:2, Relearning:3 };
 let createEmptyCardFn = null;
 
 const detailCache = new Map();
+const exampleCache = new Map();
 
 /* ============ 设置 / 缓存 ============ */
 function loadSettings() {
   const defaults = {
+    newPerDay: DEFAULT_NEW_PER_DAY,
     aiProvider: 'openai',
     aiBaseURL: API_PROVIDERS.openai.defaultBaseURL,
     aiApiKey: '',
@@ -438,6 +473,7 @@ function proxify(url) {
   if (p.includes('{url}')) return p.replace('{url}', encodeURIComponent(url));
   return p + encodeURIComponent(url);
 }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 /* ============ TS-FSRS 加载 ============ */
 async function loadScheduler() {
@@ -454,26 +490,17 @@ async function loadScheduler() {
       const createCard = mod.createEmptyCard || (mod.default && mod.default.createEmptyCard);
       const R = mod.Rating || (mod.default && mod.default.Rating);
       const S = mod.State || (mod.default && mod.default.State);
-
       if (typeof fsrsFn === 'function' && typeof createCard === 'function') {
-        Rating = R;
-        State = S;
-        createEmptyCardFn = createCard;
+        Rating = R; State = S; createEmptyCardFn = createCard;
         f = fsrsFn(genParams({
-          request_retention: 0.9,
-          maximum_interval: 36500,
-          enable_fuzz: true,
+          request_retention: 0.9, maximum_interval: 36500, enable_fuzz: true,
         }));
         schedulerMode = 'ts-fsrs';
-        console.log('✅ ts-fsrs 已加载:', url);
         return;
       }
-    } catch (err) {
-      console.warn('ts-fsrs 加载失败:', url, err);
-    }
+    } catch (err) { console.warn('ts-fsrs 加载失败:', url, err); }
   }
   schedulerMode = 'fallback';
-  console.warn('⚠️ 使用内置兜底调度器');
   createEmptyCardFn = createFallbackCard;
   f = createFallbackScheduler();
 }
@@ -511,10 +538,8 @@ function openDB() {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => {
       const d = req.result;
-      if (!d.objectStoreNames.contains('cards'))
-        d.createObjectStore('cards', { keyPath: 'id' });
-      if (!d.objectStoreNames.contains('meta'))
-        d.createObjectStore('meta');
+      if (!d.objectStoreNames.contains('cards')) d.createObjectStore('cards', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror  = () => reject(req.error);
@@ -595,8 +620,7 @@ async function loadPool() {
   }
   throw new Error(
     '找不到 dict/pool.json\n\n尝试过的路径:\n' +
-    errors.map(e => '  - ' + e).join('\n') +
-    '\n\n请确认：\n1. 已用 build_pool.html 下载 pool.json\n2. 上传路径为 仓库根目录/dict/pool.json'
+    errors.map(e => '  - ' + e).join('\n')
   );
 }
 
@@ -915,7 +939,7 @@ function openDetail(entry) {
   body.innerHTML = renderDetailBase(entry) +
     renderConjugation(entry) + `
     <section class="detail-section">
-      <h3>例句（Tatoeba）</h3>
+      <h3>例句与详细释义（联网获取）</h3>
       <div id="exBox" class="detail-muted">加载中…</div>
     </section>
     <section class="detail-section">
@@ -983,11 +1007,11 @@ function renderDetailBase(entry) {
     html += `<div class="detail-pos">${entry.pos.map(escapeHtml).join(' · ')}</div>`;
   }
 
-  html += `<h3>中文释义</h3>`;
+  html += `<h3>本地中文释义</h3>`;
   if (entry.glossZh && entry.glossZh.length) {
     html += `<ul class="detail-list">${entry.glossZh.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>`;
   } else {
-    html += `<div class="detail-muted">（无中文释义）</div>`;
+    html += `<div class="detail-muted">（无本地中文释义）</div>`;
   }
 
   if (entry.glossEn && entry.glossEn.length) {
@@ -998,61 +1022,107 @@ function renderDetailBase(entry) {
   return html;
 }
 
-/* ---------- 例句（Tatoeba 新 API） ---------- */
-function extractEngTranslation(translations) {
-  if (!translations) return '';
-  const list = Array.isArray(translations) ? translations.flat(Infinity) : [translations];
-  for (const t of list) {
-    if (!t || typeof t === 'string') continue;
-    const lang = t.lang || t.language || (t.sentence && t.sentence.lang) || '';
-    if (String(lang).toLowerCase().startsWith('eng')) {
-      return t.text || (t.sentence && t.sentence.text) || '';
-    }
-  }
-  for (const t of list) {
-    if (!t || typeof t === 'string') continue;
-    const text = t.text || (t.sentence && t.sentence.text) || '';
-    if (text) return text;
-  }
-  return '';
+/* ---------- 例句与联网释义（wohi API，支持 CORS） ---------- */
+async function fetchWohi(word) {
+  const key = 'wohi:' + word;
+  if (exampleCache.has(key)) return exampleCache.get(key);
+
+  const url = 'https://wohi.applicat.cloud/api/ja';
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ word, scope: 'words' }),
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  exampleCache.set(key, data);
+  return data;
 }
 
-async function fetchExamples(word) {
-  const key = 'ex:' + word;
-  if (detailCache.has(key)) return detailCache.get(key);
+async function fetchTatoebaWithRetry(word) {
+  const key = 'tatoeba:' + word;
+  if (exampleCache.has(key)) return exampleCache.get(key);
 
   const url = `https://api.tatoeba.org/unstable/sentences?lang=jpn&q=${encodeURIComponent(word)}&trans=eng&limit=5`;
-  let res;
-  try {
-    res = await fetch(url);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-  } catch (e) {
-    const proxied = proxify(url);
-    if (!proxied) throw e;
-    res = await fetch(proxied);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+  let lastErr;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(url);
+      if (res.status === 408 || res.status === 429) {
+        await sleep(1500 * (i + 1));
+        continue;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const results = data.data || data.results || [];
+      const examples = [];
+      for (const r of results) {
+        const text = r.text || (r.sentence && r.sentence.text);
+        if (!text) continue;
+        const trans = r.translations || (r.sentence && r.sentence.translations) || [];
+        let en = '';
+        for (const t of trans) {
+          if (t.lang === 'eng' || t.language === 'eng') {
+            en = t.text || (t.sentence && t.sentence.text) || '';
+            break;
+          }
+          if (!en) en = t.text || '';
+        }
+        examples.push({ ja: text, en });
+        if (examples.length >= 5) break;
+      }
+      exampleCache.set(key, examples);
+      return examples;
+    } catch (e) {
+      lastErr = e;
+      await sleep(1000 * (i + 1));
+    }
   }
-
-  const data = await res.json();
-  const results = data.data || data.results || [];
-  const examples = [];
-  for (const r of results) {
-    const text = r.text || (r.sentence && r.sentence.text);
-    if (!text) continue;
-    const trans = r.translations || (r.sentence && r.sentence.translations) || [];
-    const en = extractEngTranslation(trans);
-    examples.push({ ja: text, en });
-    if (examples.length >= 5) break;
-  }
-  detailCache.set(key, examples);
-  return examples;
+  throw lastErr;
 }
 
 async function loadExamplesInto(entry, box) {
   box.textContent = '加载中…';
   box.className = 'detail-muted';
+
+  // 优先尝试 wohi API（中文释义+词性+中文例句）
   try {
-    const examples = await fetchExamples(entry.word);
+    const data = await fetchWohi(entry.word);
+    const entries = data.entries || [];
+    if (entries.length) {
+      let html = '';
+      for (const ent of entries) {
+        const meanings = ent.meanings || [];
+        for (const m of meanings) {
+          const pos = m.pos || ent.pos || '';
+          const zh = m.zh || '';
+          const examples = ent.examples || [];
+          html += `<div class="meaning-block">`;
+          if (pos) html += `<span class="meaning-pos">${escapeHtml(pos)}</span>`;
+          html += `<div class="meaning-zh">${escapeHtml(zh)}</div>`;
+          if (examples.length) {
+            html += `<div class="meaning-examples">`;
+            for (const ex of examples.slice(0, 3)) {
+              html += `<div class="meaning-example">${escapeHtml(ex.ja)}<div class="zh">${escapeHtml(ex.zh || '')}</div></div>`;
+            }
+            html += `</div>`;
+          }
+          html += `</div>`;
+        }
+      }
+      if (html) {
+        box.className = '';
+        box.innerHTML = html;
+        return;
+      }
+    }
+  } catch (e) {
+    console.warn('wohi API 失败，回退 Tatoeba:', e);
+  }
+
+  // 回退 Tatoeba
+  try {
+    const examples = await fetchTatoebaWithRetry(entry.word);
     if (!examples.length) {
       box.textContent = '未找到例句';
       box.className = 'detail-muted';
@@ -1069,34 +1139,25 @@ async function loadExamplesInto(entry, box) {
   }
 }
 
-/* ---------- Wiktionary（HTML 解析版：保留 懇親会 / 寄せる / 早め 结构） ---------- */
+/* ---------- Wiktionary（HTML 解析） ---------- */
 function extractJapaneseFromWiktionaryHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-
   const cleanInline = (s) => String(s || '')
-    .replace(/\[\d+\]/g, '')
-    .replace(/\[\?\]/g, '')
-    .replace(/\[編集\]/g, '')
-    .replace(/\u00a0/g, ' ')
-    .replace(/（/g, '(')
-    .replace(/）/g, ')')
-    .replace(/\s+/g, ' ')
-    .trim();
-
+    .replace(/\[\d+\]/g, '').replace(/\[\?\]/g, '').replace(/\[編集\]/g, '')
+    .replace(/\u00a0/g, ' ').replace(/（/g, '(').replace(/）/g, ')')
+    .replace(/\s+/g, ' ').trim();
   const nodeText = (el) => {
     if (!el) return '';
     const clone = el.cloneNode(true);
     clone.querySelectorAll('.mw-editsection, sup.reference, .reference, style, script').forEach(x => x.remove());
     return cleanInline(clone.textContent);
   };
-
   const getHeading = (el) => {
     if (!el || el.nodeType !== 1) return null;
     if (/^H[1-6]$/.test(el.tagName)) return el;
     return el.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6');
   };
 
-  // 找到「日本語」二级标题（兼容 =={{ja}}== 渲染后的 <h2 id="日本語">）
   const h2s = Array.from(doc.querySelectorAll('h2'));
   const jpH2 = h2s.find(h => {
     const id = h.id || (h.querySelector('.mw-headline') && h.querySelector('.mw-headline').id) || '';
@@ -1106,9 +1167,7 @@ function extractJapaneseFromWiktionaryHtml(html) {
   if (!jpH2) return '';
 
   let startEl = jpH2;
-  if (jpH2.parentElement && jpH2.parentElement.classList.contains('mw-heading')) {
-    startEl = jpH2.parentElement;
-  }
+  if (jpH2.parentElement && jpH2.parentElement.classList.contains('mw-heading')) startEl = jpH2.parentElement;
 
   const SKIP_SECTIONS = new Set([
     '発音', '翻訳', '活用', '脚注', '注釈', '出典', '参考文献',
@@ -1117,70 +1176,41 @@ function extractJapaneseFromWiktionaryHtml(html) {
 
   const lines = [];
   const topNotes = [];
-
-  // 收集「日本語」标题上方紧邻的 also / hatnote
   const prev = startEl.previousElementSibling;
-  if (prev && (prev.matches('.hatnote, .dablink, .rellink, #hatnote') ||
-               /hatnote|dablink|rellink/i.test(prev.className || ''))) {
+  if (prev && (prev.matches('.hatnote, .dablink, .rellink, #hatnote') || /hatnote|dablink|rellink/i.test(prev.className || ''))) {
     const t = nodeText(prev);
     if (t) topNotes.push(t);
   }
 
   let skip = false;
   let el = startEl.nextElementSibling;
-
   while (el) {
     const heading = getHeading(el);
     if (heading) {
       const tag = heading.tagName.toUpperCase();
       const title = nodeText(heading);
       if (tag === 'H2') break;
-
-      if (SKIP_SECTIONS.has(title)) {
-        skip = true;
-      } else {
-        skip = false;
-        if (title) {
-          if (lines.length && lines[lines.length - 1] !== '') lines.push('');
-          lines.push(title);
-        }
-      }
+      if (SKIP_SECTIONS.has(title)) skip = true;
+      else { skip = false; if (title) { if (lines.length && lines[lines.length - 1] !== '') lines.push(''); lines.push(title); } }
       el = el.nextElementSibling;
       continue;
     }
-
-    if (skip) {
-      el = el.nextElementSibling;
-      continue;
-    }
-
-    // hatnote（懇親會 および 恳亲会 も参照。）
-    if (el.matches('.hatnote, .dablink, .rellink, #hatnote') ||
-        /hatnote|dablink|rellink/i.test(el.className || '')) {
+    if (skip) { el = el.nextElementSibling; continue; }
+    if (el.matches('.hatnote, .dablink, .rellink, #hatnote') || /hatnote|dablink|rellink/i.test(el.className || '')) {
       const t = nodeText(el);
       if (t && !topNotes.includes(t)) topNotes.push(t);
       el = el.nextElementSibling;
       continue;
     }
-
-    // 忽略表格（翻译表、活用表、音高表等）
-    if (el.tagName === 'TABLE') {
-      el = el.nextElementSibling;
-      continue;
-    }
-
-    // 词头 / 说明段落
+    if (el.tagName === 'TABLE') { el = el.nextElementSibling; continue; }
     if (el.tagName === 'P') {
       const t = nodeText(el);
       if (t) lines.push(t.replace(/([^\s(【])(\()/g, '$1 $2'));
       el = el.nextElementSibling;
       continue;
     }
-
-    // 编号释义
     if (el.tagName === 'OL') {
-      const lis = Array.from(el.children).filter(c => c.tagName === 'LI');
-      lis.forEach((li, idx) => {
+      Array.from(el.children).filter(c => c.tagName === 'LI').forEach((li, idx) => {
         const clone = li.cloneNode(true);
         clone.querySelectorAll('ul, ol, dl').forEach(x => x.remove());
         const t = nodeText(clone);
@@ -1189,28 +1219,20 @@ function extractJapaneseFromWiktionaryHtml(html) {
       el = el.nextElementSibling;
       continue;
     }
-
-    // 无序列表
     if (el.tagName === 'UL' || el.tagName === 'DL') {
-      const items = Array.from(el.querySelectorAll('li, dd'));
-      for (const it of items) {
+      for (const it of el.querySelectorAll('li, dd')) {
         const t = nodeText(it);
         if (t) lines.push(`• ${t}`);
       }
       el = el.nextElementSibling;
       continue;
     }
-
     el = el.nextElementSibling;
   }
 
   const result = [];
-  if (topNotes.length) {
-    result.push(...topNotes);
-    result.push('');
-  }
+  if (topNotes.length) { result.push(...topNotes); result.push(''); }
   result.push(...lines);
-
   return result.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
 }
 
@@ -1226,10 +1248,8 @@ async function fetchWiktionary(word) {
     if (data.error) throw new Error(data.error.info || data.error.code || 'API 错误');
     const html = data.parse && data.parse.text && data.parse.text['*'];
     if (!html) throw new Error('无 HTML 内容');
-
     const cleaned = extractJapaneseFromWiktionaryHtml(html);
     if (!cleaned) throw new Error('日本語章节为空');
-
     const result = { source: 'wiktionary-html', text: cleaned };
     detailCache.set(key, result);
     return result;
@@ -1285,8 +1305,40 @@ async function askAI(entry) {
   return content;
 }
 
+/* ============ 已背单词 ============ */
+function openWordbook() {
+  const content = document.getElementById('wordbookContent');
+  const learned = cards.filter(c => Number(c.state) !== Number(State.New));
+  if (!learned.length) {
+    content.innerHTML = '<div class="detail-muted">还没有背过的单词，先开始学几个吧。</div>';
+    document.getElementById('wordbookOverlay').classList.remove('hidden');
+    return;
+  }
+  const words = learned
+    .map(c => pool.byId.get(String(c.id)))
+    .filter(Boolean)
+    .slice(0, 200);
+  let html = `<div class="word-list">`;
+  for (const w of words) {
+    html += `<span class="word-chip" data-word="${escapeHtml(w.word)}">${escapeHtml(w.word)}</span>`;
+  }
+  html += `</div>`;
+  content.innerHTML = html;
+  content.querySelectorAll('.word-chip').forEach(chip => {
+    chip.onclick = () => {
+      const w = pool.words.find(x => x.word === chip.dataset.word);
+      if (w) {
+        document.getElementById('wordbookOverlay').classList.add('hidden');
+        openDetail(w);
+      }
+    };
+  });
+  document.getElementById('wordbookOverlay').classList.remove('hidden');
+}
+
 /* ============ 设置弹窗 ============ */
 function openSettings() {
+  document.getElementById('setNewPerDay').value = settings.newPerDay || DEFAULT_NEW_PER_DAY;
   document.getElementById('setProvider').value = settings.aiProvider || 'openai';
   document.getElementById('setBaseURL').value = settings.aiBaseURL || '';
   document.getElementById('setApiKey').value = settings.aiApiKey || '';
@@ -1299,7 +1351,9 @@ function closeSettings() {
   document.getElementById('settingsOverlay').classList.add('hidden');
 }
 function applySettingsFromUI() {
+  const newPerDay = parseInt(document.getElementById('setNewPerDay').value, 10) || DEFAULT_NEW_PER_DAY;
   settings = {
+    newPerDay,
     aiProvider: document.getElementById('setProvider').value,
     aiBaseURL: document.getElementById('setBaseURL').value.trim(),
     aiApiKey: document.getElementById('setApiKey').value.trim(),
@@ -1307,6 +1361,10 @@ function applySettingsFromUI() {
     corsProxy: document.getElementById('setCorsProxy').value.trim(),
   };
   saveSettings(settings);
+  if (meta) {
+    meta.newPerDay = newPerDay;
+    saveMeta(db, meta);
+  }
   closeSettings();
 }
 
@@ -1316,12 +1374,8 @@ document.getElementById('setProvider').onchange = (e) => {
   const modelInput = document.getElementById('setModel');
   const defaultUrls = Object.values(API_PROVIDERS).map(x => x.defaultBaseURL);
   const defaultModels = Object.values(API_PROVIDERS).map(x => x.defaultModel);
-  if (!urlInput.value || defaultUrls.includes(urlInput.value)) {
-    urlInput.value = p.defaultBaseURL;
-  }
-  if (!modelInput.value || defaultModels.includes(modelInput.value)) {
-    modelInput.value = p.defaultModel;
-  }
+  if (!urlInput.value || defaultUrls.includes(urlInput.value)) urlInput.value = p.defaultBaseURL;
+  if (!modelInput.value || defaultModels.includes(modelInput.value)) modelInput.value = p.defaultModel;
 };
 
 /* ============ 诊断 ============ */
@@ -1332,14 +1386,9 @@ function refreshDiag() {
   lines.push(`session: ${session.length} 张`);
   lines.push(`current: ${current ? current.entry.word : '(空)'}`);
   lines.push(`scheduler: ${schedulerMode}`);
-  if (meta) {
-    lines.push(`meta: newPerDay=${meta.newPerDay}, newDoneToday=${meta.newDoneToday}, lastNewDate=${meta.lastNewDate}`);
-  } else {
-    lines.push('meta: 未加载');
-  }
-  if (current) {
-    lines.push(`current.entry: id=${current.entry.id}, word=${current.entry.word}, glossZh=${(current.entry.glossZh || []).length}, glossEn=${(current.entry.glossEn || []).length}`);
-  }
+  if (meta) lines.push(`meta: newPerDay=${meta.newPerDay}, newDoneToday=${meta.newDoneToday}, lastNewDate=${meta.lastNewDate}`);
+  else lines.push('meta: 未加载');
+  if (current) lines.push(`current.entry: id=${current.entry.id}, word=${current.entry.word}, glossZh=${(current.entry.glossZh || []).length}, glossEn=${(current.entry.glossEn || []).length}`);
   document.getElementById('diagBox').textContent = lines.join('\n');
 }
 document.getElementById('refreshDiag').onclick = refreshDiag;
@@ -1348,17 +1397,14 @@ document.getElementById('resetProgress').onclick = async () => {
   if (!confirm('确定要清空所有学习进度（cards 和 meta）？此操作不可撤销。')) return;
   try {
     await clearAllCards(db);
-    cards = [];
-    cardMap = new Map();
-    meta = { newPerDay: DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
+    cards = []; cardMap = new Map();
+    meta = { newPerDay: settings.newPerDay || DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
     await saveMeta(db, meta);
     await buildSession();
     nextCard();
     refreshDiag();
     alert('已重置');
-  } catch (err) {
-    alert('重置失败：' + err.message);
-  }
+  } catch (err) { alert('重置失败：' + err.message); }
 };
 
 /* ============ 初始化 ============ */
@@ -1379,8 +1425,8 @@ async function init() {
     cardMap = new Map(cards.map(c => [String(c.id), c]));
 
     meta = await loadMeta(db);
-    if (!meta) meta = { newPerDay: DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
-    if (typeof meta.newPerDay !== 'number') meta.newPerDay = DEFAULT_NEW_PER_DAY;
+    if (!meta) meta = { newPerDay: settings.newPerDay || DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
+    if (typeof meta.newPerDay !== 'number') meta.newPerDay = settings.newPerDay || DEFAULT_NEW_PER_DAY;
 
     document.getElementById('main').innerHTML = `<div class="empty">4/4 准备今日队列…</div>`;
     await buildSession();
@@ -1399,23 +1445,31 @@ document.getElementById('settingsSave').onclick = applySettingsFromUI;
 document.getElementById('settingsOverlay').onclick = (e) => {
   if (e.target.id === 'settingsOverlay') closeSettings();
 };
+document.getElementById('wordbookBtn').onclick = openWordbook;
+document.getElementById('wordbookClose').onclick = () => {
+  document.getElementById('wordbookOverlay').classList.add('hidden');
+};
+document.getElementById('wordbookOverlay').onclick = (e) => {
+  if (e.target.id === 'wordbookOverlay') document.getElementById('wordbookOverlay').classList.add('hidden');
+};
 document.getElementById('drawerClose').onclick = () => {
   document.getElementById('drawerOverlay').classList.add('hidden');
 };
 document.getElementById('drawerOverlay').onclick = (e) => {
-  if (e.target.id === 'drawerOverlay')
-    document.getElementById('drawerOverlay').classList.add('hidden');
+  if (e.target.id === 'drawerOverlay') document.getElementById('drawerOverlay').classList.add('hidden');
 };
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeSettings();
     document.getElementById('drawerOverlay').classList.add('hidden');
+    document.getElementById('wordbookOverlay').classList.add('hidden');
     return;
   }
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (!document.getElementById('drawerOverlay').classList.contains('hidden')) return;
   if (!document.getElementById('settingsOverlay').classList.contains('hidden')) return;
+  if (!document.getElementById('wordbookOverlay').classList.contains('hidden')) return;
 
   if (!current) return;
   if (e.key === ' ' || e.key === 'Enter') {
