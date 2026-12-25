@@ -98,7 +98,13 @@
   .detail-ai{font-size:14px;line-height:1.7;white-space:pre-wrap}
   .wk-block{margin-bottom:10px}
   .wk-pos{font-size:12px;color:var(--accent);margin-bottom:2px;font-weight:600}
-  .wk-text{font-size:13px;line-height:1.7;white-space:pre-wrap}
+  .wk-text{font-size:13px;line-height:1.75;white-space:pre-wrap}
+  .conj-table{width:100%;border-collapse:collapse;font-size:13px}
+  .conj-table th{
+    text-align:left;color:var(--muted);font-weight:500;
+    padding:4px 8px 4px 0;white-space:nowrap;vertical-align:top;width:96px;
+  }
+  .conj-table td{padding:4px 0;line-height:1.6}
   .modal-overlay{
     position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:110;
     display:flex;align-items:center;justify-content:center;padding:16px;
@@ -180,7 +186,7 @@
       <input id="setModel" placeholder="gpt-4o-mini">
     </div>
     <div class="field">
-      <label>CORS 代理（可选，仅 Tatoeba 例句可能需要）</label>
+      <label>CORS 代理（可选，例句兜底用）</label>
       <input id="setCorsProxy" placeholder="https://api.allorigins.win/raw?url=">
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
@@ -357,8 +363,7 @@ function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...defaults };
-    const saved = JSON.parse(raw);
-    return { ...defaults, ...saved };
+    return { ...defaults, ...JSON.parse(raw) };
   } catch { return { ...defaults }; }
 }
 function saveSettings(s) {
@@ -765,6 +770,155 @@ function nextCard() {
   render();
 }
 
+/* ============ 日语活用引擎（内置，无外部依赖） ============ */
+const GODAN_ROW = {
+  'う': { a:'わ', i:'い', e:'え', o:'お', te:'って', ta:'った' },
+  'く': { a:'か', i:'き', e:'け', o:'こ', te:'いて', ta:'いた' },
+  'ぐ': { a:'が', i:'ぎ', e:'げ', o:'ご', te:'いで', ta:'いだ' },
+  'す': { a:'さ', i:'し', e:'せ', o:'そ', te:'して', ta:'した' },
+  'つ': { a:'た', i:'ち', e:'て', o:'と', te:'って', ta:'った' },
+  'ぬ': { a:'な', i:'に', e:'ね', o:'の', te:'んで', ta:'んだ' },
+  'ぶ': { a:'ば', i:'び', e:'べ', o:'ぼ', te:'んで', ta:'んだ' },
+  'む': { a:'ま', i:'み', e:'め', o:'も', te:'んで', ta:'んだ' },
+  'る': { a:'ら', i:'り', e:'れ', o:'ろ', te:'って', ta:'った' },
+};
+const I_DAN = new Set([...'いきぎしじちにひびみり']);
+const E_DAN = new Set([...'えけげせぜてでねへべめれ']);
+
+function detectConjType(entry) {
+  const pos = (entry.pos || []).join(',');
+  const word = entry.word || '';
+  const last = word.slice(-1);
+
+  if (!word) return null;
+
+  // サ変
+  if (pos.includes('vs-i') || pos.includes('vs-s') || word === 'する' || word.endsWith('する')) {
+    return { kind: 'suru', stem: word.endsWith('する') ? word.slice(0, -2) : word.slice(0, -1) };
+  }
+  // カ変
+  if (pos.includes('vk') || word === '来る' || word === 'くる' || word.endsWith('来る')) {
+    return { kind: 'kuru' };
+  }
+  // い形容词
+  if (pos.includes('adj-i') || (last === 'い' && !pos.includes('v'))) {
+    return { kind: 'adj-i', word };
+  }
+  // な形容词
+  if (pos.includes('adj-na')) {
+    return { kind: 'adj-na', word };
+  }
+  // 一段
+  if (pos.includes('v1')) {
+    return { kind: 'ichidan', stem: word.slice(0, -1) };
+  }
+  // 五段
+  if (/v5/.test(pos)) {
+    if (!GODAN_ROW[last]) return null;
+    return { kind: 'godan', stem: word.slice(0, -1), ending: last, word };
+  }
+  // 没有 pos 时按词尾兜底
+  if (last === 'る') {
+    const prev = word.slice(-2, -1);
+    if (I_DAN.has(prev) || E_DAN.has(prev)) return { kind: 'ichidan', stem: word.slice(0, -1) };
+    if (GODAN_ROW[last]) return { kind: 'godan', stem: word.slice(0, -1), ending: last, word };
+  }
+  if (GODAN_ROW[last]) return { kind: 'godan', stem: word.slice(0, -1), ending: last, word };
+  return null;
+}
+
+function buildConjRows(entry) {
+  const info = detectConjType(entry);
+  if (!info) return [];
+  const rows = [];
+
+  if (info.kind === 'godan') {
+    const r = GODAN_ROW[info.ending];
+    const isIku = info.word.endsWith('行く') || info.word === 'いく';
+    const te = info.stem + (isIku ? 'って' : r.te);
+    const ta = info.stem + (isIku ? 'った' : r.ta);
+    rows.push(['ない形', info.stem + r.a + 'ない']);
+    rows.push(['ます形', info.stem + r.i + 'ます']);
+    rows.push(['て形', te]);
+    rows.push(['た形', ta]);
+    rows.push(['ば形', info.stem + r.e + 'ば']);
+    rows.push(['可能形', info.stem + r.e + 'る']);
+    rows.push(['受身形', info.stem + r.a + 'れる']);
+    rows.push(['使役形', info.stem + r.a + 'せる']);
+    rows.push(['意志形', info.stem + r.o + 'う']);
+  } else if (info.kind === 'ichidan') {
+    const s = info.stem;
+    rows.push(['ない形', s + 'ない']);
+    rows.push(['ます形', s + 'ます']);
+    rows.push(['て形', s + 'て']);
+    rows.push(['た形', s + 'た']);
+    rows.push(['ば形', s + 'れば']);
+    rows.push(['可能形', s + 'られる']);
+    rows.push(['受身形', s + 'られる']);
+    rows.push(['使役形', s + 'させる']);
+    rows.push(['意志形', s + 'よう']);
+  } else if (info.kind === 'suru') {
+    const s = info.stem;
+    rows.push(['ない形', s + 'しない']);
+    rows.push(['ます形', s + 'します']);
+    rows.push(['て形', s + 'して']);
+    rows.push(['た形', s + 'した']);
+    rows.push(['ば形', s + 'すれば']);
+    rows.push(['可能形', s + 'できる']);
+    rows.push(['受身形', s + 'される']);
+    rows.push(['使役形', s + 'させる']);
+    rows.push(['意志形', s + 'しよう']);
+  } else if (info.kind === 'kuru') {
+    rows.push(['ない形', '来ない（こない）']);
+    rows.push(['ます形', '来ます（きます）']);
+    rows.push(['て形', '来て（きて）']);
+    rows.push(['た形', '来た（きた）']);
+    rows.push(['ば形', '来れば（くれば）']);
+    rows.push(['可能形', '来られる（こられる）']);
+    rows.push(['受身形', '来られる（こられる）']);
+    rows.push(['使役形', '来させる（こさせる）']);
+    rows.push(['意志形', '来よう（こよう）']);
+  } else if (info.kind === 'adj-i') {
+    const w = info.word;
+    if (w === 'いい' || w === 'よい') {
+      rows.push(['否定', 'よくない']);
+      rows.push(['过去', 'よかった']);
+      rows.push(['て形', 'よくて']);
+      rows.push(['条件形', 'よければ']);
+      rows.push(['副词形', 'よく']);
+    } else {
+      const stem = w.slice(0, -1);
+      rows.push(['否定', stem + 'くない']);
+      rows.push(['过去', stem + 'かった']);
+      rows.push(['て形', stem + 'くて']);
+      rows.push(['条件形', stem + 'ければ']);
+      rows.push(['副词形', stem + 'く']);
+    }
+  } else if (info.kind === 'adj-na') {
+    const w = info.word;
+    rows.push(['否定', w + 'ではない / ' + w + 'じゃない']);
+    rows.push(['过去', w + 'だった']);
+    rows.push(['て形', w + 'で']);
+    rows.push(['条件形', w + 'なら']);
+    rows.push(['副词形', w + 'に']);
+  }
+
+  return rows;
+}
+
+function renderConjugation(entry) {
+  const rows = buildConjRows(entry);
+  if (!rows.length) return '';
+  let html = `<section class="detail-section">
+    <h3>词形变化</h3>
+    <table class="conj-table"><tbody>`;
+  for (const [label, form] of rows) {
+    html += `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(form)}</td></tr>`;
+  }
+  html += `</tbody></table></section>`;
+  return html;
+}
+
 /* ============ 详细页 ============ */
 function openDetail(entry) {
   document.getElementById('dwWord').textContent = entry.word;
@@ -772,7 +926,8 @@ function openDetail(entry) {
     entry.reading && entry.reading !== entry.word ? entry.reading : '';
 
   const body = document.getElementById('drawerBody');
-  body.innerHTML = renderDetailBase(entry) + `
+  body.innerHTML = renderDetailBase(entry) +
+    renderConjugation(entry) + `
     <section class="detail-section">
       <h3>例句（Tatoeba）</h3>
       <div id="exBox" class="detail-muted">加载中…</div>
@@ -794,7 +949,8 @@ function openDetail(entry) {
 
   const aiBox = document.getElementById('aiBox');
   const aiBtn = document.getElementById('aiBtn');
-  const cached = loadAICache()[`ai:usage:${entry.word}`];
+  const cacheKey = `ai:usage:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
+  const cached = loadAICache()[cacheKey];
   if (cached) {
     aiBox.textContent = cached;
     aiBox.className = 'detail-ai';
@@ -856,30 +1012,50 @@ function renderDetailBase(entry) {
   return html;
 }
 
-/* ---------- 例句 ---------- */
+/* ---------- 例句（Tatoeba 新 API） ---------- */
+function extractEngTranslation(translations) {
+  if (!translations) return '';
+  const list = Array.isArray(translations) ? translations.flat(Infinity) : [translations];
+  for (const t of list) {
+    if (!t || typeof t === 'string') continue;
+    const lang = t.lang || t.language || (t.sentence && t.sentence.lang) || '';
+    if (String(lang).toLowerCase().startsWith('eng')) {
+      return t.text || (t.sentence && t.sentence.text) || '';
+    }
+  }
+  for (const t of list) {
+    if (!t || typeof t === 'string') continue;
+    const text = t.text || (t.sentence && t.sentence.text) || '';
+    if (text) return text;
+  }
+  return '';
+}
+
 async function fetchExamples(word) {
   const key = 'ex:' + word;
   if (detailCache.has(key)) return detailCache.get(key);
 
-  const url = `https://tatoeba.org/en/api_v0/search?from=jpn&to=eng&query=${encodeURIComponent(word)}`;
+  const url = `https://api.tatoeba.org/unstable/sentences?lang=jpn&q=${encodeURIComponent(word)}&trans=eng&limit=5`;
   let res;
   try {
     res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
   } catch (e) {
     const proxied = proxify(url);
     if (!proxied) throw e;
     res = await fetch(proxied);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
   }
-  if (!res.ok) throw new Error('Tatoeba HTTP ' + res.status);
 
   const data = await res.json();
-  const results = data.results || [];
+  const results = data.data || data.results || [];
   const examples = [];
   for (const r of results) {
-    if (!r.text) continue;
-    const trs = r.translations || [];
-    const tr = trs.find(t => t.lang === 'eng') || trs[0];
-    examples.push({ ja: r.text, en: tr ? tr.text : '' });
+    const text = r.text || (r.sentence && r.sentence.text);
+    if (!text) continue;
+    const trans = r.translations || (r.sentence && r.sentence.translations) || [];
+    const en = extractEngTranslation(trans);
+    examples.push({ ja: text, en });
     if (examples.length >= 5) break;
   }
   detailCache.set(key, examples);
@@ -887,6 +1063,8 @@ async function fetchExamples(word) {
 }
 
 async function loadExamplesInto(entry, box) {
+  box.textContent = '加载中…';
+  box.className = 'detail-muted';
   try {
     const examples = await fetchExamples(entry.word);
     if (!examples.length) {
@@ -900,92 +1078,108 @@ async function loadExamplesInto(entry, box) {
     ).join('');
   } catch (err) {
     box.textContent = '例句加载失败：' + err.message +
-      (settings.corsProxy ? '' : '（可在设置中填写 CORS 代理）');
+      (settings.corsProxy ? '' : '（可在设置中填写 CORS 代理后重试）');
     box.className = 'detail-muted';
   }
 }
 
-/* ---------- Wiktionary ---------- */
+/* ---------- Wiktionary（只保留日本語章节并清洗） ---------- */
+function removeNestedTemplates(text) {
+  let prev;
+  let cur = text;
+  let guard = 0;
+  do {
+    prev = cur;
+    cur = cur.replace(/\{\{[^{}]*\}\}/g, '');
+    guard++;
+  } while (cur !== prev && guard < 10);
+  return cur;
+}
+
+function cleanJapaneseSection(wikitext) {
+  const match = wikitext.match(/^==\s*日本語\s*==[^\n]*\n([\s\S]*?)(?=^==[^=]|$)/m);
+  if (!match) return '';
+  let text = match[1];
+
+  // 去注释、ref
+  text = text.replace(/<!--[\s\S]*?-->/g, '');
+  text = text.replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, '');
+  text = text.replace(/<ref[^>]*\/>/g, '');
+
+  // 去嵌套模板
+  text = removeNestedTemplates(text);
+
+  // 去「翻訳」小节
+  text = text.replace(/^=+\s*翻訳\s*=+[\s\S]*?(?=^=+\s*[^=]|$)/m, '');
+
+  // 链接 [[a|b]] -> b, [[a]] -> a
+  text = text.replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, '$2');
+  // 外部链接 [http://... text] -> text
+  text = text.replace(/\[https?:\/\/[^\s\]]+\s*([^\]]*)\]/g, '$1');
+  text = text.replace(/\[https?:\/\/[^\]]+\]/g, '');
+
+  // 去粗斜体
+  text = text.replace(/'''?/g, '');
+  // 去列表符号、缩进
+  text = text.replace(/^[*#:;]+\s*/gm, '');
+  // 去分隔线
+  text = text.replace(/^----+\s*$/gm, '');
+  // 标题 -> 【标题】
+  text = text.replace(/^=+\s*(.*?)\s*=+\s*$/gm, '【$1】');
+
+  // 清理多余空行
+  const lines = text.split('\n')
+    .map(l => l.replace(/\s+$/g, '').trim())
+    .filter(l => l.length > 0);
+
+  // 去掉连续重复的【】空标题
+  const out = [];
+  for (const l of lines) {
+    if (/^【.*】$/.test(l) && out.length && /^【.*】$/.test(out[out.length - 1]) && out[out.length - 1] === l) {
+      continue;
+    }
+    out.push(l);
+  }
+
+  return out.join('\n').slice(0, 1800);
+}
+
 async function fetchWiktionary(word) {
   const key = 'wk:' + word;
   if (detailCache.has(key)) return detailCache.get(key);
 
-  // 1) REST API
+  const apiUrl = `https://ja.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(word)}&prop=wikitext&format=json&origin=*`;
   try {
-    const url = `https://ja.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(word)}`;
-    const res = await fetch(url);
-    if (res.ok) {
-      const data = await res.json();
-      const blocks = [];
-      const preferred = ['ja', 'en', 'zh'];
-      const langKeys = Object.keys(data || {}).sort((a, b) => {
-        const ia = preferred.indexOf(a), ib = preferred.indexOf(b);
-        if (ia === -1 && ib === -1) return 0;
-        if (ia === -1) return 1;
-        if (ib === -1) return -1;
-        return ia - ib;
-      });
-      for (const lang of langKeys) {
-        if (!Array.isArray(data[lang])) continue;
-        for (const sec of data[lang]) {
-          if (sec.definitions && sec.definitions.length) {
-            blocks.push({
-              pos: sec.partOfSpeech || '',
-              definitions: sec.definitions.map(d =>
-                stripHtml(typeof d === 'string' ? d : (d.definition || ''))
-              ).filter(Boolean)
-            });
-          }
-        }
-      }
-      if (blocks.length) {
-        const result = { source: 'wiktionary-rest', blocks };
-        detailCache.set(key, result);
-        return result;
-      }
-    }
-  } catch (e) { console.warn('wiktionary rest failed', e); }
-
-  // 2) MediaWiki extract
-  try {
-    const url = `https://ja.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(word)}&format=json&origin=*`;
-    const res = await fetch(url);
-    if (res.ok) {
-      const data = await res.json();
-      const pages = data.query && data.query.pages ? Object.values(data.query.pages) : [];
-      const page = pages[0];
-      if (page && page.extract) {
-        const result = { source: 'wiktionary-api', text: page.extract.slice(0, 2000) };
-        detailCache.set(key, result);
-        return result;
-      }
-    }
-  } catch (e) { console.warn('wiktionary api failed', e); }
-
-  const result = { source: 'none' };
-  detailCache.set(key, result);
-  return result;
+    const res = await fetch(apiUrl);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const wikitext = data.parse && data.parse.wikitext && data.parse.wikitext['*'];
+    if (!wikitext) throw new Error('无 wikitext');
+    const cleaned = cleanJapaneseSection(wikitext);
+    if (!cleaned) throw new Error('日本語章节为空');
+    const result = { source: 'wiktionary-wikitext', text: cleaned };
+    detailCache.set(key, result);
+    return result;
+  } catch (e) {
+    console.warn('wiktionary failed', e);
+    const result = { source: 'none', error: e.message };
+    detailCache.set(key, result);
+    return result;
+  }
 }
 
 async function loadWiktionaryInto(entry, box) {
+  box.textContent = '加载中…';
+  box.className = 'detail-muted';
   try {
     const wk = await fetchWiktionary(entry.word);
     if (wk.source === 'none') {
-      box.textContent = 'Wiktionary 暂无此词条或加载失败';
+      box.textContent = 'Wiktionary 暂无此词条或加载失败' + (wk.error ? '：' + wk.error : '');
       box.className = 'detail-muted';
       return;
     }
     box.className = '';
-    if (wk.blocks) {
-      box.innerHTML = wk.blocks.map(b => `
-        <div class="wk-block">
-          ${b.pos ? `<div class="wk-pos">${escapeHtml(b.pos)}</div>` : ''}
-          <ul class="detail-list">${b.definitions.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul>
-        </div>
-      `).join('');
-    } else if (wk.text) {
-      box.innerHTML = `<div class="wk-text">${escapeHtml(wk.text)}</div>`;
-    }
+    box.innerHTML = `<div class="wk-text">${escapeHtml(wk.text)}</div>`;
   } catch (err) {
     box.textContent = 'Wiktionary 加载失败：' + err.message;
     box.className = 'detail-muted';
@@ -1043,15 +1237,16 @@ function applySettingsFromUI() {
   closeSettings();
 }
 
-/* 提供商切换时自动填默认 */
 document.getElementById('setProvider').onchange = (e) => {
   const p = API_PROVIDERS[e.target.value] || API_PROVIDERS.openai;
   const urlInput = document.getElementById('setBaseURL');
   const modelInput = document.getElementById('setModel');
-  if (!urlInput.value || Object.values(API_PROVIDERS).some(x => x.defaultBaseURL === urlInput.value)) {
+  const defaultUrls = Object.values(API_PROVIDERS).map(x => x.defaultBaseURL);
+  const defaultModels = Object.values(API_PROVIDERS).map(x => x.defaultModel);
+  if (!urlInput.value || defaultUrls.includes(urlInput.value)) {
     urlInput.value = p.defaultBaseURL;
   }
-  if (!modelInput.value || Object.values(API_PROVIDERS).some(x => x.defaultModel === modelInput.value)) {
+  if (!modelInput.value || defaultModels.includes(modelInput.value)) {
     modelInput.value = p.defaultModel;
   }
 };
@@ -1070,7 +1265,7 @@ function refreshDiag() {
     lines.push('meta: 未加载');
   }
   if (current) {
-    lines.push(`current.entry: id=${current.entry.id}, word=${current.entry.word}, glossZh=${(current.entry.glossZh||[]).length}, glossEn=${(current.entry.glossEn||[]).length}`);
+    lines.push(`current.entry: id=${current.entry.id}, word=${current.entry.word}, glossZh=${(current.entry.glossZh || []).length}, glossEn=${(current.entry.glossEn || []).length}`);
   }
   document.getElementById('diagBox').textContent = lines.join('\n');
 }
