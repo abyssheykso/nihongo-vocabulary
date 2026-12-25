@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocab · 词源驱动背单词</title>
+<style>
+  :root {
+    --bg:#f7f7f5; --card:#fff; --ink:#1a1a1a; --muted:#6b7280;
+    --line:#e5e7eb; --accent:#2563eb;
+    --again:#dc2626; --hard:#d97706; --good:#16a34a; --easy:#0ea5e9;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP","PingFang SC",sans-serif;
+    background:var(--bg);color:var(--ink);
+    display:flex;flex-direction:column;align-items:center;
+  }
+  header{
+    width:100%;max-width:720px;padding:12px 16px;
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:13px;color:var(--muted);
+  }
+  header .stats{display:flex;gap:14px}
+  main{
+    width:100%;max-width:720px;padding:0 16px 24px;flex:1;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.04);
+  }
+  .word{font-size:44px;font-weight:600;letter-spacing:.02em}
+  .reading{font-size:18px;color:var(--muted);margin-top:4px}
+  .pitch{
+    font-size:15px;color:var(--muted);margin-top:8px;
+    font-family:ui-monospace,"SF Mono",monospace;
+  }
+  .pitch .mora{padding-top:2px;border-top:2px solid transparent}
+  .pitch .mora.hi{border-top-color:var(--accent)}
+  .pitch-num{opacity:.6;margin-left:6px;font-size:13px}
+  .gloss{margin-top:16px;font-size:15px;line-height:1.65}
+  .gloss ol{margin:0;padding-left:20px}
+  .gloss li{margin-bottom:4px}
+  .pos{color:var(--muted);font-size:12px;margin-top:10px}
+  .examples{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .example{font-size:14px;line-height:1.6;margin-bottom:8px}
+  .example .en{color:var(--muted);font-size:12px}
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  button{
+    font:inherit;border:1px solid var(--line);background:#fff;
+    border-radius:10px;padding:10px 12px;cursor:pointer;
+    transition:background .12s;
+  }
+  button:hover{background:#f3f4f6}
+  button:disabled{opacity:.4;cursor:default}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{background:#1d4ed8}
+  .rate-again{border-color:#fecaca;color:var(--again)}
+  .rate-hard{border-color:#fde68a;color:var(--hard)}
+  .rate-good{border-color:#bbf7d0;color:var(--good)}
+  .rate-easy{border-color:#bae6fd;color:var(--easy)}
+  .empty{text-align:center;color:var(--muted);padding:48px 0}
+  .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
+  @media(max-width:480px){
+    .word{font-size:36px}.card{padding:18px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div id="progress">—</div>
+  <div class="stats" id="stats"></div>
+</header>
+<main id="main">
+  <div class="empty" id="loading">加载中…</div>
+</main>
+
+<script type="module">
+import {
+  fsrs, generatorParameters, createEmptyCard, Rating, State
+} from 'https://cdn.jsdelivr.net/npm/ts-fsrs@5/+esm';
+
+/* ============ 配置 ============ */
+const POOL_URL = 'dict/pool.json';
+const DB_NAME  = 'vocab-fsrs-v1';
+const DEFAULT_NEW_PER_DAY = 10;
+const MAX_REVIEW_PER_SESSION = 200;
+
+/* ============ FSRS ============ */
+const f = fsrs(generatorParameters({
+  request_retention: 0.9,
+  maximum_interval: 36500,
+  enable_fuzz: true,
+}));
+
+/* ============ IndexedDB ============ */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('cards'))
+        db.createObjectStore('cards', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('meta'))
+        db.createObjectStore('meta');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function loadAllCards(db) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('cards', 'readonly').objectStore('cards').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function putCard(db, card) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('cards', 'readwrite');
+    tx.objectStore('cards').put(card);
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  });
+}
+function loadMeta(db) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('meta', 'readonly').objectStore('meta').get('main');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function saveMeta(db, meta) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put(meta, 'main');
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  });
+}
+function serializeCard(c) {
+  return {
+    ...c,
+    due: c.due instanceof Date ? c.due.toISOString() : c.due,
+    last_review: c.last_review instanceof Date ? c.last_review.toISOString() : c.last_review,
+  };
+}
+function deserializeCard(raw) {
+  return {
+    ...raw,
+    due: new Date(raw.due),
+    last_review: raw.last_review ? new Date(raw.last_review) : undefined,
+  };
+}
+
+/* ============ 工具 ============ */
+const SMALL_KANA = new Set([...'ゃゅょぁぃぅぇぉゎャュョァィゥェォ']);
+function toMorae(reading) {
+  const out = [];
+  for (const ch of reading) {
+    if (SMALL_KANA.has(ch) && out.length) out[out.length - 1] += ch;
+    else out.push(ch);
+  }
+  return out;
+}
+function pitchPattern(morae, pitch) {
+  if (pitch == null || pitch < 0 || !morae.length) return null;
+  const n = morae.length;
+  const seq = [];
+  if (pitch === 0) {
+    if (n === 1) seq.push('H');
+    else { seq.push('L'); for (let i = 1; i < n; i++) seq.push('H'); }
+  } else if (pitch === 1) {
+    seq.push('H');
+    for (let i = 1; i < n; i++) seq.push('L');
+  } else {
+    seq.push('L');
+    for (let i = 1; i < n; i++) seq.push(i < pitch ? 'H' : 'L');
+  }
+  return { morae, seq };
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[ch]));
+}
+function sample(arr, n) {
+  const a = arr.slice(), out = [];
+  for (let i = 0; i < n && a.length; i++) {
+    out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
+  }
+  return out;
+}
+function ymd(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+/* ============ 全局状态 ============ */
+let pool = null;          // { words, byId }
+let db = null;
+let cards = [];           // FSRS card 数组（内存镜像）
+let cardMap = new Map();  // id -> card
+let meta = null;          // { newPerDay, newDoneToday, lastNewDate }
+let session = [];         // [{ card, entry, isNew }]
+let current = null;       // { card, entry, isNew, revealed }
+
+/* ============ 加载 ============ */
+async function loadPool() {
+  const res = await fetch(POOL_URL);
+  if (!res.ok) throw new Error(`pool.json 加载失败: ${res.status}`);
+  const data = await res.json();
+  const byId = new Map();
+  for (const w of data.words) byId.set(String(w.id), w);
+  return { words: data.words, byId };
+}
+
+/* ============ 会话 ============ */
+async function buildSession() {
+  const now = new Date();
+  const today = ymd(now);
+
+  if (meta.lastNewDate !== today) {
+    meta.lastNewDate = today;
+    meta.newDoneToday = 0;
+    await saveMeta(db, meta);
+  }
+
+  // 到期复习（排除 New 状态，且词条必须在 pool 里）
+  const due = cards
+    .filter(c => c.state !== State.New && c.due <= now && pool.byId.has(String(c.id)))
+    .sort((a, b) => a.due - b.due)
+    .slice(0, MAX_REVIEW_PER_SESSION);
+
+  // 今日新词
+  const remainNew = Math.max(0, meta.newPerDay - meta.newDoneToday);
+  const seen = new Set(cards.map(c => String(c.id)));
+  const unseen = pool.words.filter(w => !seen.has(String(w.id)));
+  const picked = sample(unseen, remainNew);
+
+  // 交错：每 4 张复习插 1 张新词
+  const queue = [];
+  let di = 0, pi = 0;
+  while (di < due.length || pi < picked.length) {
+    for (let k = 0; k < 4 && di < due.length; k++) {
+      const c = due[di++];
+      queue.push({ card: c, entry: pool.byId.get(String(c.id)), isNew: false });
+    }
+    if (pi < picked.length) {
+      const w = picked[pi++];
+      const c = createEmptyCard(now);
+      c.id = String(w.id);
+      queue.push({ card: c, entry: w, isNew: true });
+    }
+  }
+  session = queue;
+}
+
+/* ============ 渲染 ============ */
+function render() {
+  const main = document.getElementById('main');
+  if (!current) {
+    main.innerHTML = `<div class="empty">今日任务完成 🎉</div>`;
+    updateHeader();
+    return;
+  }
+  const { entry, revealed } = current;
+  const morae = toMorae(entry.reading || '');
+  const pat = pitchPattern(morae, entry.pitch);
+  const showReading = entry.reading && entry.reading !== entry.word;
+
+  let html = `<div class="card">`;
+  html += `<div class="word">${escapeHtml(entry.word)}</div>`;
+  if (showReading) html += `<div class="reading">${escapeHtml(entry.reading)}</div>`;
+  if (pat) {
+    const spans = pat.morae.map((m, i) =>
+      `<span class="mora ${pat.seq[i] === 'H' ? 'hi' : 'lo'}">${escapeHtml(m)}</span>`
+    ).join('');
+    html += `<div class="pitch">${spans}<span class="pitch-num">[${entry.pitch}]</span></div>`;
+  }
+  if (revealed) {
+    html += renderBack(entry);
+  } else {
+    html += `<div class="hint">按空格或点击「显示答案」</div>`;
+  }
+  html += `</div>`;
+
+  if (revealed) {
+    html += `<div class="actions">
+      <button class="rate-again" data-rating="1">Again</button>
+      <button class="rate-hard"  data-rating="2">Hard</button>
+      <button class="rate-good"  data-rating="3">Good</button>
+      <button class="rate-easy"  data-rating="4">Easy</button>
+    </div>`;
+  } else {
+    html += `<div class="actions"><button class="primary" id="show">显示答案</button></div>`;
+  }
+
+  main.innerHTML = html;
+  bindEvents();
+  updateHeader();
+}
+
+function renderBack(entry) {
+  let html = `<div class="gloss">`;
+  const zh = entry.glossZh || [];
+  const en = entry.glossEn || [];
+  const list = zh.length ? zh : en;
+  if (list.length) {
+    html += `<ol>${list.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ol>`;
+  } else {
+    html += `<div style="color:var(--muted)">（暂无释义）</div>`;
+  }
+  html += `</div>`;
+  if (entry.pos && entry.pos.length) {
+    html += `<div class="pos">${entry.pos.map(escapeHtml).join(' · ')}</div>`;
+  }
+  if (entry.examples && entry.examples.length) {
+    html += `<div class="examples">`;
+    for (const ex of entry.examples) {
+      html += `<div class="example">${escapeHtml(ex.ja)}<div class="en">${escapeHtml(ex.en || '')}</div></div>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+
+function updateHeader() {
+  const remain = session.length + (current ? 1 : 0);
+  document.getElementById('progress').textContent = `剩余 ${remain} 张`;
+  const now = new Date();
+  const dueCount = cards.filter(c => c.state !== State.New && c.due <= now).length;
+  document.getElementById('stats').textContent =
+    `待复习 ${dueCount} · 今日新词 ${meta.newDoneToday}/${meta.newPerDay}`;
+}
+
+function bindEvents() {
+  const showBtn = document.getElementById('show');
+  if (showBtn) showBtn.onclick = reveal;
+  document.querySelectorAll('[data-rating]').forEach(btn => {
+    btn.onclick = () => rate(parseInt(btn.dataset.rating, 10));
+  });
+}
+
+function reveal() {
+  if (!current || current.revealed) return;
+  current.revealed = true;
+  render();
+}
+
+/* ============ 评分 ============ */
+async function rate(rating) {
+  if (!current || !current.revealed) return;
+  const { card, entry, isNew } = current;
+  const now = new Date();
+  const scheduling = f.repeat(card, now);
+  const updated = scheduling[rating].card;
+  updated.id = String(entry.id);
+
+  await putCard(db, serializeCard(updated));
+  const idx = cards.findIndex(c => String(c.id) === updated.id);
+  if (idx >= 0) cards[idx] = updated; else cards.push(updated);
+  cardMap.set(updated.id, updated);
+
+  if (isNew) {
+    meta.newDoneToday++;
+    await saveMeta(db, meta);
+  }
+
+  // Again → 本次会话末尾再出现一次
+  if (rating === Rating.Again) {
+    session.push({ card: updated, entry, isNew: false });
+  }
+
+  nextCard();
+}
+
+function nextCard() {
+  current = session.shift() || null;
+  if (current) current.revealed = false;
+  render();
+}
+
+/* ============ 初始化 ============ */
+async function init() {
+  try {
+    showLoading('加载词库…');
+    pool = await loadPool();
+
+    showLoading('加载学习进度…');
+    db = await openDB();
+    const raw = await loadAllCards(db);
+    cards = raw.map(deserializeCard);
+    cardMap = new Map(cards.map(c => [String(c.id), c]));
+
+    meta = await loadMeta(db);
+    if (!meta) meta = { newPerDay: DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
+    if (typeof meta.newPerDay !== 'number') meta.newPerDay = DEFAULT_NEW_PER_DAY;
+
+    showLoading('准备今日队列…');
+    await buildSession();
+    nextCard();
+  } catch (err) {
+    console.error(err);
+    document.getElementById('main').innerHTML =
+      `<div class="empty">启动失败：${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function showLoading(text) {
+  document.getElementById('main').innerHTML =
+    `<div class="empty" id="loading">${escapeHtml(text)}</div>`;
+}
+
+/* ============ 键盘 ============ */
+document.addEventListener('keydown', (e) => {
+  if (!current) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (!current.revealed) reveal();
+  } else if (current.revealed && ['1','2','3','4'].includes(e.key)) {
+    rate(parseInt(e.key, 10));
+  }
+});
+
+init();
+</script>
+</body>
+</html>
