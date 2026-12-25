@@ -98,7 +98,7 @@
   .detail-ai{font-size:14px;line-height:1.7;white-space:pre-wrap}
   .wk-block{margin-bottom:10px}
   .wk-pos{font-size:12px;color:var(--accent);margin-bottom:2px;font-weight:600}
-  .wk-text{font-size:13px;line-height:1.75;white-space:pre-wrap}
+  .wk-text{font-size:13px;line-height:1.85;white-space:pre-wrap}
   .conj-table{width:100%;border-collapse:collapse;font-size:13px}
   .conj-table th{
     text-align:left;color:var(--muted);font-weight:500;
@@ -432,12 +432,6 @@ function toDate(v) {
   if (v instanceof Date) return v;
   return new Date(v);
 }
-function stripHtml(html) {
-  if (!html) return '';
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  return (div.textContent || div.innerText || '').trim();
-}
 function proxify(url) {
   const p = settings && settings.corsProxy;
   if (!p) return null;
@@ -770,7 +764,7 @@ function nextCard() {
   render();
 }
 
-/* ============ 日语活用引擎（内置，无外部依赖） ============ */
+/* ============ 日语活用引擎 ============ */
 const GODAN_ROW = {
   'う': { a:'わ', i:'い', e:'え', o:'お', te:'って', ta:'った' },
   'く': { a:'か', i:'き', e:'け', o:'こ', te:'いて', ta:'いた' },
@@ -789,35 +783,27 @@ function detectConjType(entry) {
   const pos = (entry.pos || []).join(',');
   const word = entry.word || '';
   const last = word.slice(-1);
-
   if (!word) return null;
 
-  // サ変
   if (pos.includes('vs-i') || pos.includes('vs-s') || word === 'する' || word.endsWith('する')) {
     return { kind: 'suru', stem: word.endsWith('する') ? word.slice(0, -2) : word.slice(0, -1) };
   }
-  // カ変
   if (pos.includes('vk') || word === '来る' || word === 'くる' || word.endsWith('来る')) {
     return { kind: 'kuru' };
   }
-  // い形容词
   if (pos.includes('adj-i') || (last === 'い' && !pos.includes('v'))) {
     return { kind: 'adj-i', word };
   }
-  // な形容词
   if (pos.includes('adj-na')) {
     return { kind: 'adj-na', word };
   }
-  // 一段
   if (pos.includes('v1')) {
     return { kind: 'ichidan', stem: word.slice(0, -1) };
   }
-  // 五段
   if (/v5/.test(pos)) {
     if (!GODAN_ROW[last]) return null;
     return { kind: 'godan', stem: word.slice(0, -1), ending: last, word };
   }
-  // 没有 pos 时按词尾兜底
   if (last === 'る') {
     const prev = word.slice(-2, -1);
     if (I_DAN.has(prev) || E_DAN.has(prev)) return { kind: 'ichidan', stem: word.slice(0, -1) };
@@ -1083,81 +1069,168 @@ async function loadExamplesInto(entry, box) {
   }
 }
 
-/* ---------- Wiktionary（只保留日本語章节并清洗） ---------- */
-function removeNestedTemplates(text) {
-  let prev;
-  let cur = text;
-  let guard = 0;
-  do {
-    prev = cur;
-    cur = cur.replace(/\{\{[^{}]*\}\}/g, '');
-    guard++;
-  } while (cur !== prev && guard < 10);
-  return cur;
-}
+/* ---------- Wiktionary（HTML 解析版：保留 懇親会 / 寄せる / 早め 结构） ---------- */
+function extractJapaneseFromWiktionaryHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
 
-function cleanJapaneseSection(wikitext) {
-  const match = wikitext.match(/^==\s*日本語\s*==[^\n]*\n([\s\S]*?)(?=^==[^=]|$)/m);
-  if (!match) return '';
-  let text = match[1];
+  const cleanInline = (s) => String(s || '')
+    .replace(/\[\d+\]/g, '')
+    .replace(/\[\?\]/g, '')
+    .replace(/\[編集\]/g, '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-  // 去注释、ref
-  text = text.replace(/<!--[\s\S]*?-->/g, '');
-  text = text.replace(/<ref[^>]*>[\s\S]*?<\/ref>/g, '');
-  text = text.replace(/<ref[^>]*\/>/g, '');
+  const nodeText = (el) => {
+    if (!el) return '';
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('.mw-editsection, sup.reference, .reference, style, script').forEach(x => x.remove());
+    return cleanInline(clone.textContent);
+  };
 
-  // 去嵌套模板
-  text = removeNestedTemplates(text);
+  const getHeading = (el) => {
+    if (!el || el.nodeType !== 1) return null;
+    if (/^H[1-6]$/.test(el.tagName)) return el;
+    return el.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6');
+  };
 
-  // 去「翻訳」小节
-  text = text.replace(/^=+\s*翻訳\s*=+[\s\S]*?(?=^=+\s*[^=]|$)/m, '');
+  // 找到「日本語」二级标题（兼容 =={{ja}}== 渲染后的 <h2 id="日本語">）
+  const h2s = Array.from(doc.querySelectorAll('h2'));
+  const jpH2 = h2s.find(h => {
+    const id = h.id || (h.querySelector('.mw-headline') && h.querySelector('.mw-headline').id) || '';
+    const txt = nodeText(h);
+    return id === '日本語' || txt === '日本語' || txt.includes('日本語');
+  });
+  if (!jpH2) return '';
 
-  // 链接 [[a|b]] -> b, [[a]] -> a
-  text = text.replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, '$2');
-  // 外部链接 [http://... text] -> text
-  text = text.replace(/\[https?:\/\/[^\s\]]+\s*([^\]]*)\]/g, '$1');
-  text = text.replace(/\[https?:\/\/[^\]]+\]/g, '');
-
-  // 去粗斜体
-  text = text.replace(/'''?/g, '');
-  // 去列表符号、缩进
-  text = text.replace(/^[*#:;]+\s*/gm, '');
-  // 去分隔线
-  text = text.replace(/^----+\s*$/gm, '');
-  // 标题 -> 【标题】
-  text = text.replace(/^=+\s*(.*?)\s*=+\s*$/gm, '【$1】');
-
-  // 清理多余空行
-  const lines = text.split('\n')
-    .map(l => l.replace(/\s+$/g, '').trim())
-    .filter(l => l.length > 0);
-
-  // 去掉连续重复的【】空标题
-  const out = [];
-  for (const l of lines) {
-    if (/^【.*】$/.test(l) && out.length && /^【.*】$/.test(out[out.length - 1]) && out[out.length - 1] === l) {
-      continue;
-    }
-    out.push(l);
+  let startEl = jpH2;
+  if (jpH2.parentElement && jpH2.parentElement.classList.contains('mw-heading')) {
+    startEl = jpH2.parentElement;
   }
 
-  return out.join('\n').slice(0, 1800);
+  const SKIP_SECTIONS = new Set([
+    '発音', '翻訳', '活用', '脚注', '注釈', '出典', '参考文献',
+    '関連項目', 'カテゴリ', '外部リンク', '派生語'
+  ]);
+
+  const lines = [];
+  const topNotes = [];
+
+  // 收集「日本語」标题上方紧邻的 also / hatnote
+  const prev = startEl.previousElementSibling;
+  if (prev && (prev.matches('.hatnote, .dablink, .rellink, #hatnote') ||
+               /hatnote|dablink|rellink/i.test(prev.className || ''))) {
+    const t = nodeText(prev);
+    if (t) topNotes.push(t);
+  }
+
+  let skip = false;
+  let el = startEl.nextElementSibling;
+
+  while (el) {
+    const heading = getHeading(el);
+    if (heading) {
+      const tag = heading.tagName.toUpperCase();
+      const title = nodeText(heading);
+      if (tag === 'H2') break;
+
+      if (SKIP_SECTIONS.has(title)) {
+        skip = true;
+      } else {
+        skip = false;
+        if (title) {
+          if (lines.length && lines[lines.length - 1] !== '') lines.push('');
+          lines.push(title);
+        }
+      }
+      el = el.nextElementSibling;
+      continue;
+    }
+
+    if (skip) {
+      el = el.nextElementSibling;
+      continue;
+    }
+
+    // hatnote（懇親會 および 恳亲会 も参照。）
+    if (el.matches('.hatnote, .dablink, .rellink, #hatnote') ||
+        /hatnote|dablink|rellink/i.test(el.className || '')) {
+      const t = nodeText(el);
+      if (t && !topNotes.includes(t)) topNotes.push(t);
+      el = el.nextElementSibling;
+      continue;
+    }
+
+    // 忽略表格（翻译表、活用表、音高表等）
+    if (el.tagName === 'TABLE') {
+      el = el.nextElementSibling;
+      continue;
+    }
+
+    // 词头 / 说明段落
+    if (el.tagName === 'P') {
+      const t = nodeText(el);
+      if (t) lines.push(t.replace(/([^\s(【])(\()/g, '$1 $2'));
+      el = el.nextElementSibling;
+      continue;
+    }
+
+    // 编号释义
+    if (el.tagName === 'OL') {
+      const lis = Array.from(el.children).filter(c => c.tagName === 'LI');
+      lis.forEach((li, idx) => {
+        const clone = li.cloneNode(true);
+        clone.querySelectorAll('ul, ol, dl').forEach(x => x.remove());
+        const t = nodeText(clone);
+        if (t) lines.push(`${idx + 1}. ${t}`);
+      });
+      el = el.nextElementSibling;
+      continue;
+    }
+
+    // 无序列表
+    if (el.tagName === 'UL' || el.tagName === 'DL') {
+      const items = Array.from(el.querySelectorAll('li, dd'));
+      for (const it of items) {
+        const t = nodeText(it);
+        if (t) lines.push(`• ${t}`);
+      }
+      el = el.nextElementSibling;
+      continue;
+    }
+
+    el = el.nextElementSibling;
+  }
+
+  const result = [];
+  if (topNotes.length) {
+    result.push(...topNotes);
+    result.push('');
+  }
+  result.push(...lines);
+
+  return result.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
 }
 
 async function fetchWiktionary(word) {
   const key = 'wk:' + word;
   if (detailCache.has(key)) return detailCache.get(key);
 
-  const apiUrl = `https://ja.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(word)}&prop=wikitext&format=json&origin=*`;
+  const apiUrl = `https://ja.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(word)}&prop=text&format=json&origin=*&redirects=1`;
   try {
     const res = await fetch(apiUrl);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    const wikitext = data.parse && data.parse.wikitext && data.parse.wikitext['*'];
-    if (!wikitext) throw new Error('无 wikitext');
-    const cleaned = cleanJapaneseSection(wikitext);
+    if (data.error) throw new Error(data.error.info || data.error.code || 'API 错误');
+    const html = data.parse && data.parse.text && data.parse.text['*'];
+    if (!html) throw new Error('无 HTML 内容');
+
+    const cleaned = extractJapaneseFromWiktionaryHtml(html);
     if (!cleaned) throw new Error('日本語章节为空');
-    const result = { source: 'wiktionary-wikitext', text: cleaned };
+
+    const result = { source: 'wiktionary-html', text: cleaned };
     detailCache.set(key, result);
     return result;
   } catch (e) {
