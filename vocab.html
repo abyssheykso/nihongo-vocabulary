@@ -32,7 +32,7 @@
     background:var(--card);border:1px solid var(--line);border-radius:16px;
     padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.04);position:relative;
   }
-  .word{font-size:44px;font-weight:600;letter-spacing:.02em}
+  .word{font-size:44px;font-weight:600;letter-spacing:.02em;padding-right:64px}
   .reading{font-size:18px;color:var(--muted);margin-top:4px}
   .pitch{
     font-size:15px;color:var(--muted);margin-top:8px;
@@ -71,7 +71,7 @@
   }
   .icon-btn{padding:4px 8px;border-radius:8px;font-size:14px;color:var(--muted)}
   .detail-btn{
-    position:absolute;top:12px;right:12px;
+    position:absolute;top:12px;right:12px;z-index:2;
     font-size:12px;padding:4px 10px;border-radius:999px;color:var(--muted);
   }
   .hidden{display:none !important}
@@ -104,14 +104,19 @@
     display:flex;align-items:center;justify-content:center;padding:16px;
   }
   .modal{
-    background:#fff;border-radius:16px;padding:20px;width:min(520px,100%);
+    background:#fff;border-radius:16px;padding:20px;width:min(560px,100%);
     max-height:90vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.18);
   }
   .field{margin-bottom:12px}
   .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
-  .field input{
+  .field input,.field select{
     width:100%;padding:8px 10px;border:1px solid var(--line);
-    border-radius:8px;font:inherit;
+    border-radius:8px;font:inherit;background:#fff;
+  }
+  .diag{
+    font-size:12px;color:#374151;line-height:1.6;
+    background:#f9fafb;border:1px solid var(--line);border-radius:8px;
+    padding:10px;white-space:pre-wrap;word-break:break-word;
   }
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
@@ -152,29 +157,46 @@
       <h2 style="margin:0;font-size:18px">设置</h2>
       <button class="icon-btn" id="settingsClose">✕</button>
     </div>
+
     <div class="field">
-      <label>AI Base URL（OpenAI 兼容）</label>
+      <label>AI 提供商</label>
+      <select id="setProvider">
+        <option value="openai">OpenAI 兼容（OpenAI / DeepSeek / Kimi / 智谱 / 通义 / OpenRouter …）</option>
+        <option value="anthropic">Anthropic Claude</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="custom">自定义（OpenAI 兼容中转）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Base URL</label>
       <input id="setBaseURL" placeholder="https://api.openai.com/v1">
     </div>
     <div class="field">
-      <label>AI API Key（仅存本机浏览器 localStorage）</label>
+      <label>API Key（仅存本机 localStorage）</label>
       <input id="setApiKey" type="password" placeholder="sk-...">
     </div>
     <div class="field">
-      <label>AI Model</label>
+      <label>Model</label>
       <input id="setModel" placeholder="gpt-4o-mini">
     </div>
     <div class="field">
       <label>CORS 代理（可选，仅 Tatoeba 例句可能需要）</label>
       <input id="setCorsProxy" placeholder="https://api.allorigins.win/raw?url=">
     </div>
-    <p style="font-size:12px;color:var(--muted);line-height:1.5">
-      API Key 只保存在当前浏览器，不会上传到 GitHub。
-      若浏览器直连 OpenAI 被 CORS 拦截，请填支持 CORS 的中转地址。
-    </p>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button id="settingsCancel">取消</button>
       <button class="primary" id="settingsSave">保存</button>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+
+    <div class="field">
+      <label>状态诊断</label>
+      <div class="diag" id="diagBox">—</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+      <button id="refreshDiag">刷新诊断</button>
+      <button id="resetProgress">重置学习进度</button>
     </div>
   </div>
 </div>
@@ -200,8 +222,110 @@ const DB_NAME = 'vocab-fsrs-v1';
 const DEFAULT_NEW_PER_DAY = 10;
 const MAX_REVIEW_PER_SESSION = 200;
 const POOL_CANDIDATES = ['dict/pool.json', './dict/pool.json', '/dict/pool.json', 'pool.json'];
-const SETTINGS_KEY = 'vocab_settings_v1';
+const SETTINGS_KEY = 'vocab_settings_v2';
 const AI_CACHE_KEY = 'vocab_ai_cache_v1';
+
+/* ============ AI 提供商 ============ */
+const API_PROVIDERS = {
+  openai: {
+    name: 'OpenAI 兼容',
+    defaultBaseURL: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4o-mini',
+    async chat({ baseURL, apiKey, model, systemPrompt, userPrompt }) {
+      const url = baseURL.replace(/\/+$/, '') + '/chat/completions';
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: 0.3,
+        }),
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${txt.slice(0, 300)}`);
+      }
+      const data = await res.json();
+      const content = data.choices?.[0]?.message?.content || '';
+      if (!content) throw new Error('AI 返回为空');
+      return content;
+    },
+  },
+  anthropic: {
+    name: 'Anthropic Claude',
+    defaultBaseURL: 'https://api.anthropic.com',
+    defaultModel: 'claude-3-5-haiku-latest',
+    async chat({ baseURL, apiKey, model, systemPrompt, userPrompt }) {
+      const url = baseURL.replace(/\/+$/, '') + '/v1/messages';
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 1024,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userPrompt }],
+        }),
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${txt.slice(0, 300)}`);
+      }
+      const data = await res.json();
+      const blocks = data.content || [];
+      const text = blocks.filter(b => b.type === 'text').map(b => b.text).join('\n');
+      if (!text) throw new Error('AI 返回为空');
+      return text;
+    },
+  },
+  gemini: {
+    name: 'Google Gemini',
+    defaultBaseURL: 'https://generativelanguage.googleapis.com',
+    defaultModel: 'gemini-2.0-flash',
+    async chat({ baseURL, apiKey, model, systemPrompt, userPrompt }) {
+      const url = baseURL.replace(/\/+$/, '') +
+        `/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        }),
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${txt.slice(0, 300)}`);
+      }
+      const data = await res.json();
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const text = parts.map(p => p.text).filter(Boolean).join('\n');
+      if (!text) throw new Error('AI 返回为空');
+      return text;
+    },
+  },
+  custom: {
+    name: '自定义（OpenAI 兼容）',
+    defaultBaseURL: '',
+    defaultModel: '',
+    async chat(args) {
+      if (!args.baseURL) throw new Error('请填写自定义 Base URL');
+      return API_PROVIDERS.openai.chat(args);
+    },
+  },
+};
 
 /* ============ 状态 ============ */
 let pool = null;
@@ -224,15 +348,17 @@ const detailCache = new Map();
 /* ============ 设置 / 缓存 ============ */
 function loadSettings() {
   const defaults = {
-    aiBaseURL: 'https://api.openai.com/v1',
+    aiProvider: 'openai',
+    aiBaseURL: API_PROVIDERS.openai.defaultBaseURL,
     aiApiKey: '',
-    aiModel: 'gpt-4o-mini',
-    corsProxy: ''
+    aiModel: API_PROVIDERS.openai.defaultModel,
+    corsProxy: '',
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...defaults };
-    return { ...defaults, ...JSON.parse(raw) };
+    const saved = JSON.parse(raw);
+    return { ...defaults, ...saved };
   } catch { return { ...defaults }; }
 }
 function saveSettings(s) {
@@ -406,6 +532,15 @@ function putCard(database, card) {
   return new Promise((resolve, reject) => {
     const tx = database.transaction('cards', 'readwrite');
     tx.objectStore('cards').put(card);
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  });
+}
+function clearAllCards(database) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(['cards', 'meta'], 'readwrite');
+    tx.objectStore('cards').clear();
+    tx.objectStore('meta').clear();
     tx.oncomplete = () => resolve();
     tx.onerror    = () => reject(tx.error);
   });
@@ -859,40 +994,25 @@ async function loadWiktionaryInto(entry, box) {
 
 /* ---------- AI ---------- */
 async function askAI(entry) {
-  if (!settings.apiKey || !settings.baseURL || !settings.aiModel) {
-    throw new Error('请先在设置中填写 AI Base URL / API Key / Model');
-  }
-  const cacheKey = `ai:usage:${entry.word}`;
+  if (!settings.aiApiKey) throw new Error('请先在设置中填写 AI API Key');
+  if (!settings.aiModel) throw new Error('请先在设置中填写 Model');
+  const provider = API_PROVIDERS[settings.aiProvider] || API_PROVIDERS.openai;
+  const baseURL = settings.aiBaseURL || provider.defaultBaseURL;
+
+  const cacheKey = `ai:usage:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
   const cache = loadAICache();
   if (cache[cacheKey]) return cache[cacheKey];
 
-  const prompt = `请用中文简洁解析日语词「${entry.word}」（读音：${entry.reading || ''}）。
+  const systemPrompt = '你是专业的日语词汇教师，用简体中文解答。';
+  const userPrompt = `请用中文简洁解析日语词「${entry.word}」（读音：${entry.reading || ''}）。
 包括：1. 核心含义与常见用法；2. 容易混淆的近义词辨析；3. 一个自然例句及中文翻译。
 不要输出多余寒暄。`;
 
-  const url = settings.baseURL.replace(/\/+$/, '') + '/chat/completions';
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + settings.apiKey
-    },
-    body: JSON.stringify({
-      model: settings.aiModel,
-      messages: [
-        { role: 'system', content: '你是专业的日语词汇教师，用简体中文解答。' },
-        { role: 'user', content: prompt }
-      ],
-      temperature: 0.3
-    })
+  const content = await provider.chat({
+    baseURL, apiKey: settings.aiApiKey, model: settings.aiModel,
+    systemPrompt, userPrompt,
   });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    throw new Error(`AI API HTTP ${res.status}: ${txt.slice(0, 200)}`);
-  }
-  const data = await res.json();
-  const content = data.choices?.[0]?.message?.content || '';
-  if (!content) throw new Error('AI 返回为空');
+
   cache[cacheKey] = content;
   saveAICache(cache);
   return content;
@@ -900,10 +1020,12 @@ async function askAI(entry) {
 
 /* ============ 设置弹窗 ============ */
 function openSettings() {
+  document.getElementById('setProvider').value = settings.aiProvider || 'openai';
   document.getElementById('setBaseURL').value = settings.aiBaseURL || '';
   document.getElementById('setApiKey').value = settings.aiApiKey || '';
   document.getElementById('setModel').value = settings.aiModel || '';
   document.getElementById('setCorsProxy').value = settings.corsProxy || '';
+  refreshDiag();
   document.getElementById('settingsOverlay').classList.remove('hidden');
 }
 function closeSettings() {
@@ -911,6 +1033,7 @@ function closeSettings() {
 }
 function applySettingsFromUI() {
   settings = {
+    aiProvider: document.getElementById('setProvider').value,
     aiBaseURL: document.getElementById('setBaseURL').value.trim(),
     aiApiKey: document.getElementById('setApiKey').value.trim(),
     aiModel: document.getElementById('setModel').value.trim(),
@@ -920,21 +1043,68 @@ function applySettingsFromUI() {
   closeSettings();
 }
 
+/* 提供商切换时自动填默认 */
+document.getElementById('setProvider').onchange = (e) => {
+  const p = API_PROVIDERS[e.target.value] || API_PROVIDERS.openai;
+  const urlInput = document.getElementById('setBaseURL');
+  const modelInput = document.getElementById('setModel');
+  if (!urlInput.value || Object.values(API_PROVIDERS).some(x => x.defaultBaseURL === urlInput.value)) {
+    urlInput.value = p.defaultBaseURL;
+  }
+  if (!modelInput.value || Object.values(API_PROVIDERS).some(x => x.defaultModel === modelInput.value)) {
+    modelInput.value = p.defaultModel;
+  }
+};
+
+/* ============ 诊断 ============ */
+function refreshDiag() {
+  const lines = [];
+  lines.push(`pool: ${pool ? pool.words.length + ' 词 (' + pool.path + ')' : '未加载'}`);
+  lines.push(`cards: ${cards.length} 张`);
+  lines.push(`session: ${session.length} 张`);
+  lines.push(`current: ${current ? current.entry.word : '(空)'}`);
+  lines.push(`scheduler: ${schedulerMode}`);
+  if (meta) {
+    lines.push(`meta: newPerDay=${meta.newPerDay}, newDoneToday=${meta.newDoneToday}, lastNewDate=${meta.lastNewDate}`);
+  } else {
+    lines.push('meta: 未加载');
+  }
+  if (current) {
+    lines.push(`current.entry: id=${current.entry.id}, word=${current.entry.word}, glossZh=${(current.entry.glossZh||[]).length}, glossEn=${(current.entry.glossEn||[]).length}`);
+  }
+  document.getElementById('diagBox').textContent = lines.join('\n');
+}
+document.getElementById('refreshDiag').onclick = refreshDiag;
+
+document.getElementById('resetProgress').onclick = async () => {
+  if (!confirm('确定要清空所有学习进度（cards 和 meta）？此操作不可撤销。')) return;
+  try {
+    await clearAllCards(db);
+    cards = [];
+    cardMap = new Map();
+    meta = { newPerDay: DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
+    await saveMeta(db, meta);
+    await buildSession();
+    nextCard();
+    refreshDiag();
+    alert('已重置');
+  } catch (err) {
+    alert('重置失败：' + err.message);
+  }
+};
+
 /* ============ 初始化 ============ */
 async function init() {
   try {
     settings = loadSettings();
 
-    document.getElementById('main').innerHTML =
-      `<div class="empty">1/4 加载调度器…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">1/4 加载调度器…</div>`;
     await loadScheduler();
 
-    document.getElementById('main').innerHTML =
-      `<div class="empty">2/4 加载词库 dict/pool.json…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">2/4 加载词库 dict/pool.json…</div>`;
     pool = await loadPool();
 
-    document.getElementById('main').innerHTML =
-      `<div class="empty">3/4 加载学习进度…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">3/4 加载学习进度…</div>`;
     db = await openDB();
     const raw = await loadAllCards(db);
     cards = raw.map(deserializeCard);
@@ -944,8 +1114,7 @@ async function init() {
     if (!meta) meta = { newPerDay: DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
     if (typeof meta.newPerDay !== 'number') meta.newPerDay = DEFAULT_NEW_PER_DAY;
 
-    document.getElementById('main').innerHTML =
-      `<div class="empty">4/4 准备今日队列…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">4/4 准备今日队列…</div>`;
     await buildSession();
     nextCard();
   } catch (err) {
@@ -976,7 +1145,7 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('drawerOverlay').classList.add('hidden');
     return;
   }
-  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (!document.getElementById('drawerOverlay').classList.contains('hidden')) return;
   if (!document.getElementById('settingsOverlay').classList.contains('hidden')) return;
 
