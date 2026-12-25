@@ -20,16 +20,17 @@
   header{
     width:100%;max-width:720px;padding:12px 16px;
     display:flex;justify-content:space-between;align-items:center;
-    font-size:13px;color:var(--muted);
+    font-size:13px;color:var(--muted);gap:12px;
   }
   header .stats{display:flex;gap:14px}
+  .header-right{display:flex;gap:10px;align-items:center}
   main{
     width:100%;max-width:720px;padding:0 16px 24px;flex:1;
     display:flex;flex-direction:column;gap:12px;
   }
   .card{
     background:var(--card);border:1px solid var(--line);border-radius:16px;
-    padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.04);
+    padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.04);position:relative;
   }
   .word{font-size:44px;font-weight:600;letter-spacing:.02em}
   .reading{font-size:18px;color:var(--muted);margin-top:4px}
@@ -63,96 +64,192 @@
   .rate-easy{border-color:#bae6fd;color:var(--easy)}
   .empty{text-align:center;color:var(--muted);padding:48px 0}
   .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
+  .error-box{
+    background:#fef2f2;border:1px solid #fecaca;color:#991b1b;
+    border-radius:12px;padding:16px;font-size:14px;line-height:1.6;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .icon-btn{padding:4px 8px;border-radius:8px;font-size:14px;color:var(--muted)}
+  .detail-btn{
+    position:absolute;top:12px;right:12px;
+    font-size:12px;padding:4px 10px;border-radius:999px;color:var(--muted);
+  }
+  .hidden{display:none !important}
+  .drawer-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100;
+    display:flex;justify-content:flex-end;
+  }
+  .drawer{
+    width:min(680px,100%);height:100%;background:#fff;overflow-y:auto;
+    padding:20px;box-shadow:-4px 0 24px rgba(0,0,0,.12);
+  }
+  .drawer-head{
+    display:flex;justify-content:space-between;align-items:flex-start;
+    gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line);
+  }
+  .drawer-word{font-size:32px;font-weight:600}
+  .drawer-reading{font-size:15px;color:var(--muted);margin-top:4px}
+  .drawer-body{padding-top:12px}
+  .detail-section{margin-bottom:20px}
+  .detail-section h3{font-size:14px;color:var(--muted);margin:0 0 8px;font-weight:600}
+  .detail-list{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
+  .detail-meta,.detail-pos{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .detail-muted{font-size:13px;color:var(--muted);line-height:1.6}
+  .detail-ai{font-size:14px;line-height:1.7;white-space:pre-wrap}
+  .wk-block{margin-bottom:10px}
+  .wk-pos{font-size:12px;color:var(--accent);margin-bottom:2px;font-weight:600}
+  .wk-text{font-size:13px;line-height:1.7;white-space:pre-wrap}
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:110;
+    display:flex;align-items:center;justify-content:center;padding:16px;
+  }
+  .modal{
+    background:#fff;border-radius:16px;padding:20px;width:min(520px,100%);
+    max-height:90vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.18);
+  }
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .field input{
+    width:100%;padding:8px 10px;border:1px solid var(--line);
+    border-radius:8px;font:inherit;
+  }
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
+    .drawer{padding:16px}
   }
 </style>
 </head>
 <body>
 <header>
-  <div id="progress">—</div>
-  <div class="stats" id="stats"></div>
+  <div id="progress">加载中…</div>
+  <div class="header-right">
+    <div class="stats" id="stats"></div>
+    <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
+  </div>
 </header>
 <main id="main">
-  <div class="empty" id="loading">加载中…</div>
+  <div class="empty">加载中…</div>
 </main>
 
-<script type="module">
-import {
-  fsrs, generatorParameters, createEmptyCard, Rating, State
-} from 'https://cdn.jsdelivr.net/npm/ts-fsrs@5/+esm';
+<!-- 详细页抽屉 -->
+<div id="drawerOverlay" class="drawer-overlay hidden">
+  <div class="drawer" role="dialog" aria-modal="true">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-word" id="dwWord"></div>
+        <div class="drawer-reading" id="dwReading"></div>
+      </div>
+      <button class="icon-btn" id="drawerClose">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div id="settingsOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0;font-size:18px">设置</h2>
+      <button class="icon-btn" id="settingsClose">✕</button>
+    </div>
+    <div class="field">
+      <label>AI Base URL（OpenAI 兼容）</label>
+      <input id="setBaseURL" placeholder="https://api.openai.com/v1">
+    </div>
+    <div class="field">
+      <label>AI API Key（仅存本机浏览器 localStorage）</label>
+      <input id="setApiKey" type="password" placeholder="sk-...">
+    </div>
+    <div class="field">
+      <label>AI Model</label>
+      <input id="setModel" placeholder="gpt-4o-mini">
+    </div>
+    <div class="field">
+      <label>CORS 代理（可选，仅 Tatoeba 例句可能需要）</label>
+      <input id="setCorsProxy" placeholder="https://api.allorigins.win/raw?url=">
+    </div>
+    <p style="font-size:12px;color:var(--muted);line-height:1.5">
+      API Key 只保存在当前浏览器，不会上传到 GitHub。
+      若浏览器直连 OpenAI 被 CORS 拦截，请填支持 CORS 的中转地址。
+    </p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button id="settingsCancel">取消</button>
+      <button class="primary" id="settingsSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 全局错误 ============ */
+function showFatal(title, detail) {
+  const main = document.getElementById('main');
+  if (!main) return;
+  main.innerHTML = `<div class="error-box"><strong>${escapeHtml(title)}</strong>\n\n${escapeHtml(detail)}</div>`;
+}
+window.addEventListener('error', (e) => {
+  console.error(e.error || e.message);
+  showFatal('页面运行错误', String(e.error && e.error.stack || e.message));
+});
+window.addEventListener('unhandledrejection', (e) => {
+  console.error(e.reason);
+  showFatal('异步错误', String(e.reason && e.reason.stack || e.reason));
+});
 
 /* ============ 配置 ============ */
-const POOL_URL = 'dict/pool.json';
-const DB_NAME  = 'vocab-fsrs-v1';
+const DB_NAME = 'vocab-fsrs-v1';
 const DEFAULT_NEW_PER_DAY = 10;
 const MAX_REVIEW_PER_SESSION = 200;
+const POOL_CANDIDATES = ['dict/pool.json', './dict/pool.json', '/dict/pool.json', 'pool.json'];
+const SETTINGS_KEY = 'vocab_settings_v1';
+const AI_CACHE_KEY = 'vocab_ai_cache_v1';
 
-/* ============ FSRS ============ */
-const f = fsrs(generatorParameters({
-  request_retention: 0.9,
-  maximum_interval: 36500,
-  enable_fuzz: true,
-}));
+/* ============ 状态 ============ */
+let pool = null;
+let db = null;
+let cards = [];
+let cardMap = new Map();
+let meta = null;
+let session = [];
+let current = null;
 
-/* ============ IndexedDB ============ */
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains('cards'))
-        db.createObjectStore('cards', { keyPath: 'id' });
-      if (!db.objectStoreNames.contains('meta'))
-        db.createObjectStore('meta');
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror  = () => reject(req.error);
-  });
-}
-function loadAllCards(db) {
-  return new Promise((resolve, reject) => {
-    const req = db.transaction('cards', 'readonly').objectStore('cards').getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror  = () => reject(req.error);
-  });
-}
-function putCard(db, card) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('cards', 'readwrite');
-    tx.objectStore('cards').put(card);
-    tx.oncomplete = () => resolve();
-    tx.onerror    = () => reject(tx.error);
-  });
-}
-function loadMeta(db) {
-  return new Promise((resolve, reject) => {
-    const req = db.transaction('meta', 'readonly').objectStore('meta').get('main');
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror  = () => reject(req.error);
-  });
-}
-function saveMeta(db, meta) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('meta', 'readwrite');
-    tx.objectStore('meta').put(meta, 'main');
-    tx.oncomplete = () => resolve();
-    tx.onerror    = () => reject(tx.error);
-  });
-}
-function serializeCard(c) {
-  return {
-    ...c,
-    due: c.due instanceof Date ? c.due.toISOString() : c.due,
-    last_review: c.last_review instanceof Date ? c.last_review.toISOString() : c.last_review,
+let settings = null;
+let schedulerMode = 'loading';
+let f = null;
+let Rating = { Again:1, Hard:2, Good:3, Easy:4 };
+let State = { New:0, Learning:1, Review:2, Relearning:3 };
+let createEmptyCardFn = null;
+
+const detailCache = new Map();
+
+/* ============ 设置 / 缓存 ============ */
+function loadSettings() {
+  const defaults = {
+    aiBaseURL: 'https://api.openai.com/v1',
+    aiApiKey: '',
+    aiModel: 'gpt-4o-mini',
+    corsProxy: ''
   };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { ...defaults };
+    return { ...defaults, ...JSON.parse(raw) };
+  } catch { return { ...defaults }; }
 }
-function deserializeCard(raw) {
-  return {
-    ...raw,
-    due: new Date(raw.due),
-    last_review: raw.last_review ? new Date(raw.last_review) : undefined,
-  };
+function saveSettings(s) {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+}
+function loadAICache() {
+  try { return JSON.parse(localStorage.getItem(AI_CACHE_KEY) || '{}'); }
+  catch { return {}; }
+}
+function saveAICache(cache) {
+  try {
+    const keys = Object.keys(cache);
+    if (keys.length > 200) {
+      for (let i = 0; i < keys.length - 150; i++) delete cache[keys[i]];
+    }
+    localStorage.setItem(AI_CACHE_KEY, JSON.stringify(cache));
+  } catch (e) { console.warn('AI 缓存写入失败', e); }
 }
 
 /* ============ 工具 ============ */
@@ -194,26 +291,179 @@ function sample(arr, n) {
   return out;
 }
 function ymd(d) {
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function toDate(v) {
+  if (!v) return new Date();
+  if (v instanceof Date) return v;
+  return new Date(v);
+}
+function stripHtml(html) {
+  if (!html) return '';
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  return (div.textContent || div.innerText || '').trim();
+}
+function proxify(url) {
+  const p = settings && settings.corsProxy;
+  if (!p) return null;
+  if (p.includes('{url}')) return p.replace('{url}', encodeURIComponent(url));
+  return p + encodeURIComponent(url);
 }
 
-/* ============ 全局状态 ============ */
-let pool = null;          // { words, byId }
-let db = null;
-let cards = [];           // FSRS card 数组（内存镜像）
-let cardMap = new Map();  // id -> card
-let meta = null;          // { newPerDay, newDoneToday, lastNewDate }
-let session = [];         // [{ card, entry, isNew }]
-let current = null;       // { card, entry, isNew, revealed }
+/* ============ TS-FSRS 加载 ============ */
+async function loadScheduler() {
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/ts-fsrs@5/+esm',
+    'https://esm.sh/ts-fsrs@5',
+    'https://unpkg.com/ts-fsrs@5/+esm',
+  ];
+  for (const url of urls) {
+    try {
+      const mod = await import(url);
+      const fsrsFn = mod.fsrs || (mod.default && mod.default.fsrs);
+      const genParams = mod.generatorParameters || (mod.default && mod.default.generatorParameters);
+      const createCard = mod.createEmptyCard || (mod.default && mod.default.createEmptyCard);
+      const R = mod.Rating || (mod.default && mod.default.Rating);
+      const S = mod.State || (mod.default && mod.default.State);
 
-/* ============ 加载 ============ */
+      if (typeof fsrsFn === 'function' && typeof createCard === 'function') {
+        Rating = R;
+        State = S;
+        createEmptyCardFn = createCard;
+        f = fsrsFn(genParams({
+          request_retention: 0.9,
+          maximum_interval: 36500,
+          enable_fuzz: true,
+        }));
+        schedulerMode = 'ts-fsrs';
+        console.log('✅ ts-fsrs 已加载:', url);
+        return;
+      }
+    } catch (err) {
+      console.warn('ts-fsrs 加载失败:', url, err);
+    }
+  }
+  schedulerMode = 'fallback';
+  console.warn('⚠️ 使用内置兜底调度器');
+  createEmptyCardFn = createFallbackCard;
+  f = createFallbackScheduler();
+}
+function createFallbackCard(now) {
+  return {
+    due: new Date(now), stability: 0, difficulty: 0,
+    elapsed_days: 0, scheduled_days: 0, learning_steps: 0,
+    reps: 0, lapses: 0, state: State.New, last_review: undefined,
+  };
+}
+function createFallbackScheduler() {
+  return {
+    repeat(card, now) {
+      const base = { ...card, last_review: new Date(now), reps: (card.reps || 0) + 1 };
+      const mk = (days, stateVal) => ({
+        card: {
+          ...base, state: stateVal, scheduled_days: days,
+          elapsed_days: 0, due: new Date(now.getTime() + days * 86400000),
+        }
+      });
+      return {
+        [Rating.Again]: mk(0, State.Learning),
+        [Rating.Hard]:  mk(1, State.Review),
+        [Rating.Good]:  mk(3, State.Review),
+        [Rating.Easy]:  mk(7, State.Review),
+      };
+    }
+  };
+}
+
+/* ============ IndexedDB ============ */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) { reject(new Error('当前浏览器不支持 IndexedDB')); return; }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('cards'))
+        d.createObjectStore('cards', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('meta'))
+        d.createObjectStore('meta');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function loadAllCards(database) {
+  return new Promise((resolve, reject) => {
+    const req = database.transaction('cards', 'readonly').objectStore('cards').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function putCard(database, card) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('cards', 'readwrite');
+    tx.objectStore('cards').put(card);
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  });
+}
+function loadMeta(database) {
+  return new Promise((resolve, reject) => {
+    const req = database.transaction('meta', 'readonly').objectStore('meta').get('main');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror  = () => reject(req.error);
+  });
+}
+function saveMeta(database, m) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put(m, 'main');
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  });
+}
+function serializeCard(c) {
+  return {
+    ...c,
+    due: c.due instanceof Date ? c.due.toISOString() : c.due,
+    last_review: c.last_review instanceof Date ? c.last_review.toISOString() : c.last_review,
+  };
+}
+function deserializeCard(raw) {
+  return {
+    ...raw,
+    due: toDate(raw.due),
+    last_review: raw.last_review ? toDate(raw.last_review) : undefined,
+  };
+}
+
+/* ============ 加载 pool ============ */
 async function loadPool() {
-  const res = await fetch(POOL_URL);
-  if (!res.ok) throw new Error(`pool.json 加载失败: ${res.status}`);
-  const data = await res.json();
-  const byId = new Map();
-  for (const w of data.words) byId.set(String(w.id), w);
-  return { words: data.words, byId };
+  const errors = [];
+  for (const path of POOL_CANDIDATES) {
+    try {
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) { errors.push(`${path} → HTTP ${res.status}`); continue; }
+      const data = await res.json();
+      if (!data || !Array.isArray(data.words)) {
+        errors.push(`${path} → 格式不对（缺少 words 数组）`); continue;
+      }
+      const byId = new Map();
+      for (const w of data.words) byId.set(String(w.id), w);
+      console.log(`✅ pool.json 已加载: ${path}, ${data.words.length} 词`);
+      return { words: data.words, byId, path };
+    } catch (err) {
+      errors.push(`${path} → ${err.message}`);
+    }
+  }
+  throw new Error(
+    '找不到 dict/pool.json\n\n尝试过的路径:\n' +
+    errors.map(e => '  - ' + e).join('\n') +
+    '\n\n请确认：\n1. 已用 build_pool.html 下载 pool.json\n2. 上传路径为 仓库根目录/dict/pool.json'
+  );
 }
 
 /* ============ 会话 ============ */
@@ -227,19 +477,16 @@ async function buildSession() {
     await saveMeta(db, meta);
   }
 
-  // 到期复习（排除 New 状态，且词条必须在 pool 里）
   const due = cards
-    .filter(c => c.state !== State.New && c.due <= now && pool.byId.has(String(c.id)))
-    .sort((a, b) => a.due - b.due)
+    .filter(c => Number(c.state) !== Number(State.New) && toDate(c.due) <= now && pool.byId.has(String(c.id)))
+    .sort((a, b) => toDate(a.due) - toDate(b.due))
     .slice(0, MAX_REVIEW_PER_SESSION);
 
-  // 今日新词
   const remainNew = Math.max(0, meta.newPerDay - meta.newDoneToday);
   const seen = new Set(cards.map(c => String(c.id)));
   const unseen = pool.words.filter(w => !seen.has(String(w.id)));
   const picked = sample(unseen, remainNew);
 
-  // 交错：每 4 张复习插 1 张新词
   const queue = [];
   let di = 0, pi = 0;
   while (di < due.length || pi < picked.length) {
@@ -249,7 +496,7 @@ async function buildSession() {
     }
     if (pi < picked.length) {
       const w = picked[pi++];
-      const c = createEmptyCard(now);
+      const c = createEmptyCardFn(now);
       c.id = String(w.id);
       queue.push({ card: c, entry: w, isNew: true });
     }
@@ -257,7 +504,7 @@ async function buildSession() {
   session = queue;
 }
 
-/* ============ 渲染 ============ */
+/* ============ 主界面渲染 ============ */
 function render() {
   const main = document.getElementById('main');
   if (!current) {
@@ -271,6 +518,7 @@ function render() {
   const showReading = entry.reading && entry.reading !== entry.word;
 
   let html = `<div class="card">`;
+  html += `<button class="detail-btn" id="detailBtn">详细</button>`;
   html += `<div class="word">${escapeHtml(entry.word)}</div>`;
   if (showReading) html += `<div class="reading">${escapeHtml(entry.reading)}</div>`;
   if (pat) {
@@ -279,11 +527,8 @@ function render() {
     ).join('');
     html += `<div class="pitch">${spans}<span class="pitch-num">[${entry.pitch}]</span></div>`;
   }
-  if (revealed) {
-    html += renderBack(entry);
-  } else {
-    html += `<div class="hint">按空格或点击「显示答案」</div>`;
-  }
+  if (revealed) html += renderBack(entry);
+  else html += `<div class="hint">按空格或点击「显示答案」</div>`;
   html += `</div>`;
 
   if (revealed) {
@@ -328,9 +573,10 @@ function renderBack(entry) {
 
 function updateHeader() {
   const remain = session.length + (current ? 1 : 0);
-  document.getElementById('progress').textContent = `剩余 ${remain} 张`;
+  document.getElementById('progress').textContent =
+    `剩余 ${remain} 张 · ${schedulerMode === 'ts-fsrs' ? 'FSRS' : '兜底调度'}`;
   const now = new Date();
-  const dueCount = cards.filter(c => c.state !== State.New && c.due <= now).length;
+  const dueCount = cards.filter(c => Number(c.state) !== Number(State.New) && toDate(c.due) <= now).length;
   document.getElementById('stats').textContent =
     `待复习 ${dueCount} · 今日新词 ${meta.newDoneToday}/${meta.newPerDay}`;
 }
@@ -338,6 +584,8 @@ function updateHeader() {
 function bindEvents() {
   const showBtn = document.getElementById('show');
   if (showBtn) showBtn.onclick = reveal;
+  const detailBtn = document.getElementById('detailBtn');
+  if (detailBtn) detailBtn.onclick = () => { if (current) openDetail(current.entry); };
   document.querySelectorAll('[data-rating]').forEach(btn => {
     btn.onclick = () => rate(parseInt(btn.dataset.rating, 10));
   });
@@ -354,8 +602,15 @@ async function rate(rating) {
   if (!current || !current.revealed) return;
   const { card, entry, isNew } = current;
   const now = new Date();
-  const scheduling = f.repeat(card, now);
-  const updated = scheduling[rating].card;
+  let updated;
+  try {
+    const scheduling = f.repeat(card, now);
+    const rec = scheduling[rating] || (scheduling.record && scheduling.record[rating]);
+    updated = rec && rec.card ? rec.card : scheduling.card;
+  } catch (err) {
+    console.error('调度出错:', err);
+    updated = { ...card, due: new Date(now.getTime() + 86400000), state: State.Review };
+  }
   updated.id = String(entry.id);
 
   await putCard(db, serializeCard(updated));
@@ -363,15 +618,8 @@ async function rate(rating) {
   if (idx >= 0) cards[idx] = updated; else cards.push(updated);
   cardMap.set(updated.id, updated);
 
-  if (isNew) {
-    meta.newDoneToday++;
-    await saveMeta(db, meta);
-  }
-
-  // Again → 本次会话末尾再出现一次
-  if (rating === Rating.Again) {
-    session.push({ card: updated, entry, isNew: false });
-  }
+  if (isNew) { meta.newDoneToday++; await saveMeta(db, meta); }
+  if (rating === Rating.Again) session.push({ card: updated, entry, isNew: false });
 
   nextCard();
 }
@@ -382,13 +630,311 @@ function nextCard() {
   render();
 }
 
+/* ============ 详细页 ============ */
+function openDetail(entry) {
+  document.getElementById('dwWord').textContent = entry.word;
+  document.getElementById('dwReading').textContent =
+    entry.reading && entry.reading !== entry.word ? entry.reading : '';
+
+  const body = document.getElementById('drawerBody');
+  body.innerHTML = renderDetailBase(entry) + `
+    <section class="detail-section">
+      <h3>例句（Tatoeba）</h3>
+      <div id="exBox" class="detail-muted">加载中…</div>
+    </section>
+    <section class="detail-section">
+      <h3>日本語の解説（Wiktionary）</h3>
+      <div id="wkBox" class="detail-muted">加载中…</div>
+    </section>
+    <section class="detail-section">
+      <h3>AI 用法解析</h3>
+      <div id="aiBox" class="detail-muted">点击下方按钮生成</div>
+      <div style="margin-top:8px"><button id="aiBtn" class="primary">AI 解析</button></div>
+    </section>
+  `;
+
+  document.getElementById('drawerOverlay').classList.remove('hidden');
+  loadExamplesInto(entry, document.getElementById('exBox'));
+  loadWiktionaryInto(entry, document.getElementById('wkBox'));
+
+  const aiBox = document.getElementById('aiBox');
+  const aiBtn = document.getElementById('aiBtn');
+  const cached = loadAICache()[`ai:usage:${entry.word}`];
+  if (cached) {
+    aiBox.textContent = cached;
+    aiBox.className = 'detail-ai';
+  }
+  aiBtn.onclick = async () => {
+    aiBtn.disabled = true;
+    aiBox.textContent = 'AI 思考中…';
+    aiBox.className = 'detail-muted';
+    try {
+      const text = await askAI(entry);
+      aiBox.textContent = text;
+      aiBox.className = 'detail-ai';
+    } catch (err) {
+      aiBox.textContent = 'AI 调用失败：' + err.message;
+      aiBox.className = 'detail-muted';
+    } finally { aiBtn.disabled = false; }
+  };
+}
+
+function renderDetailBase(entry) {
+  const pitches = Array.isArray(entry.pitches) ? entry.pitches :
+                  (entry.pitch != null ? [entry.pitch] : []);
+  const morae = toMorae(entry.reading || '');
+  let html = `<section class="detail-section">`;
+
+  if (pitches.length) {
+    html += `<h3>音调</h3>`;
+    for (const p of pitches) {
+      const pat = pitchPattern(morae, p);
+      if (!pat) continue;
+      const spans = pat.morae.map((m, i) =>
+        `<span class="mora ${pat.seq[i] === 'H' ? 'hi' : 'lo'}">${escapeHtml(m)}</span>`
+      ).join('');
+      html += `<div class="pitch">${spans}<span class="pitch-num">[${p}]</span></div>`;
+    }
+  }
+
+  const metaParts = [];
+  if (entry.jlpt != null) metaParts.push('JLPT N' + entry.jlpt);
+  if (entry.freq != null) metaParts.push('汉字频率 ' + entry.freq);
+  if (entry.tier != null) metaParts.push('tier ' + entry.tier);
+  if (metaParts.length) html += `<div class="detail-meta">${metaParts.map(escapeHtml).join(' · ')}</div>`;
+  if (entry.pos && entry.pos.length) {
+    html += `<div class="detail-pos">${entry.pos.map(escapeHtml).join(' · ')}</div>`;
+  }
+
+  html += `<h3>中文释义</h3>`;
+  if (entry.glossZh && entry.glossZh.length) {
+    html += `<ul class="detail-list">${entry.glossZh.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>`;
+  } else {
+    html += `<div class="detail-muted">（无中文释义）</div>`;
+  }
+
+  if (entry.glossEn && entry.glossEn.length) {
+    html += `<h3>英文释义</h3>`;
+    html += `<ul class="detail-list">${entry.glossEn.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>`;
+  }
+  html += `</section>`;
+  return html;
+}
+
+/* ---------- 例句 ---------- */
+async function fetchExamples(word) {
+  const key = 'ex:' + word;
+  if (detailCache.has(key)) return detailCache.get(key);
+
+  const url = `https://tatoeba.org/en/api_v0/search?from=jpn&to=eng&query=${encodeURIComponent(word)}`;
+  let res;
+  try {
+    res = await fetch(url);
+  } catch (e) {
+    const proxied = proxify(url);
+    if (!proxied) throw e;
+    res = await fetch(proxied);
+  }
+  if (!res.ok) throw new Error('Tatoeba HTTP ' + res.status);
+
+  const data = await res.json();
+  const results = data.results || [];
+  const examples = [];
+  for (const r of results) {
+    if (!r.text) continue;
+    const trs = r.translations || [];
+    const tr = trs.find(t => t.lang === 'eng') || trs[0];
+    examples.push({ ja: r.text, en: tr ? tr.text : '' });
+    if (examples.length >= 5) break;
+  }
+  detailCache.set(key, examples);
+  return examples;
+}
+
+async function loadExamplesInto(entry, box) {
+  try {
+    const examples = await fetchExamples(entry.word);
+    if (!examples.length) {
+      box.textContent = '未找到例句';
+      box.className = 'detail-muted';
+      return;
+    }
+    box.className = '';
+    box.innerHTML = examples.map(ex =>
+      `<div class="example">${escapeHtml(ex.ja)}<div class="en">${escapeHtml(ex.en)}</div></div>`
+    ).join('');
+  } catch (err) {
+    box.textContent = '例句加载失败：' + err.message +
+      (settings.corsProxy ? '' : '（可在设置中填写 CORS 代理）');
+    box.className = 'detail-muted';
+  }
+}
+
+/* ---------- Wiktionary ---------- */
+async function fetchWiktionary(word) {
+  const key = 'wk:' + word;
+  if (detailCache.has(key)) return detailCache.get(key);
+
+  // 1) REST API
+  try {
+    const url = `https://ja.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(word)}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      const blocks = [];
+      const preferred = ['ja', 'en', 'zh'];
+      const langKeys = Object.keys(data || {}).sort((a, b) => {
+        const ia = preferred.indexOf(a), ib = preferred.indexOf(b);
+        if (ia === -1 && ib === -1) return 0;
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+      for (const lang of langKeys) {
+        if (!Array.isArray(data[lang])) continue;
+        for (const sec of data[lang]) {
+          if (sec.definitions && sec.definitions.length) {
+            blocks.push({
+              pos: sec.partOfSpeech || '',
+              definitions: sec.definitions.map(d =>
+                stripHtml(typeof d === 'string' ? d : (d.definition || ''))
+              ).filter(Boolean)
+            });
+          }
+        }
+      }
+      if (blocks.length) {
+        const result = { source: 'wiktionary-rest', blocks };
+        detailCache.set(key, result);
+        return result;
+      }
+    }
+  } catch (e) { console.warn('wiktionary rest failed', e); }
+
+  // 2) MediaWiki extract
+  try {
+    const url = `https://ja.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=${encodeURIComponent(word)}&format=json&origin=*`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      const pages = data.query && data.query.pages ? Object.values(data.query.pages) : [];
+      const page = pages[0];
+      if (page && page.extract) {
+        const result = { source: 'wiktionary-api', text: page.extract.slice(0, 2000) };
+        detailCache.set(key, result);
+        return result;
+      }
+    }
+  } catch (e) { console.warn('wiktionary api failed', e); }
+
+  const result = { source: 'none' };
+  detailCache.set(key, result);
+  return result;
+}
+
+async function loadWiktionaryInto(entry, box) {
+  try {
+    const wk = await fetchWiktionary(entry.word);
+    if (wk.source === 'none') {
+      box.textContent = 'Wiktionary 暂无此词条或加载失败';
+      box.className = 'detail-muted';
+      return;
+    }
+    box.className = '';
+    if (wk.blocks) {
+      box.innerHTML = wk.blocks.map(b => `
+        <div class="wk-block">
+          ${b.pos ? `<div class="wk-pos">${escapeHtml(b.pos)}</div>` : ''}
+          <ul class="detail-list">${b.definitions.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul>
+        </div>
+      `).join('');
+    } else if (wk.text) {
+      box.innerHTML = `<div class="wk-text">${escapeHtml(wk.text)}</div>`;
+    }
+  } catch (err) {
+    box.textContent = 'Wiktionary 加载失败：' + err.message;
+    box.className = 'detail-muted';
+  }
+}
+
+/* ---------- AI ---------- */
+async function askAI(entry) {
+  if (!settings.apiKey || !settings.baseURL || !settings.aiModel) {
+    throw new Error('请先在设置中填写 AI Base URL / API Key / Model');
+  }
+  const cacheKey = `ai:usage:${entry.word}`;
+  const cache = loadAICache();
+  if (cache[cacheKey]) return cache[cacheKey];
+
+  const prompt = `请用中文简洁解析日语词「${entry.word}」（读音：${entry.reading || ''}）。
+包括：1. 核心含义与常见用法；2. 容易混淆的近义词辨析；3. 一个自然例句及中文翻译。
+不要输出多余寒暄。`;
+
+  const url = settings.baseURL.replace(/\/+$/, '') + '/chat/completions';
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + settings.apiKey
+    },
+    body: JSON.stringify({
+      model: settings.aiModel,
+      messages: [
+        { role: 'system', content: '你是专业的日语词汇教师，用简体中文解答。' },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.3
+    })
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(`AI API HTTP ${res.status}: ${txt.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  const content = data.choices?.[0]?.message?.content || '';
+  if (!content) throw new Error('AI 返回为空');
+  cache[cacheKey] = content;
+  saveAICache(cache);
+  return content;
+}
+
+/* ============ 设置弹窗 ============ */
+function openSettings() {
+  document.getElementById('setBaseURL').value = settings.aiBaseURL || '';
+  document.getElementById('setApiKey').value = settings.aiApiKey || '';
+  document.getElementById('setModel').value = settings.aiModel || '';
+  document.getElementById('setCorsProxy').value = settings.corsProxy || '';
+  document.getElementById('settingsOverlay').classList.remove('hidden');
+}
+function closeSettings() {
+  document.getElementById('settingsOverlay').classList.add('hidden');
+}
+function applySettingsFromUI() {
+  settings = {
+    aiBaseURL: document.getElementById('setBaseURL').value.trim(),
+    aiApiKey: document.getElementById('setApiKey').value.trim(),
+    aiModel: document.getElementById('setModel').value.trim(),
+    corsProxy: document.getElementById('setCorsProxy').value.trim(),
+  };
+  saveSettings(settings);
+  closeSettings();
+}
+
 /* ============ 初始化 ============ */
 async function init() {
   try {
-    showLoading('加载词库…');
+    settings = loadSettings();
+
+    document.getElementById('main').innerHTML =
+      `<div class="empty">1/4 加载调度器…</div>`;
+    await loadScheduler();
+
+    document.getElementById('main').innerHTML =
+      `<div class="empty">2/4 加载词库 dict/pool.json…</div>`;
     pool = await loadPool();
 
-    showLoading('加载学习进度…');
+    document.getElementById('main').innerHTML =
+      `<div class="empty">3/4 加载学习进度…</div>`;
     db = await openDB();
     const raw = await loadAllCards(db);
     cards = raw.map(deserializeCard);
@@ -398,23 +944,42 @@ async function init() {
     if (!meta) meta = { newPerDay: DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
     if (typeof meta.newPerDay !== 'number') meta.newPerDay = DEFAULT_NEW_PER_DAY;
 
-    showLoading('准备今日队列…');
+    document.getElementById('main').innerHTML =
+      `<div class="empty">4/4 准备今日队列…</div>`;
     await buildSession();
     nextCard();
   } catch (err) {
     console.error(err);
-    document.getElementById('main').innerHTML =
-      `<div class="empty">启动失败：${escapeHtml(err.message)}</div>`;
+    showFatal('启动失败', (err && err.stack) || String(err));
   }
 }
 
-function showLoading(text) {
-  document.getElementById('main').innerHTML =
-    `<div class="empty" id="loading">${escapeHtml(text)}</div>`;
-}
+/* ============ 事件绑定 ============ */
+document.getElementById('settingsBtn').onclick = openSettings;
+document.getElementById('settingsClose').onclick = closeSettings;
+document.getElementById('settingsCancel').onclick = closeSettings;
+document.getElementById('settingsSave').onclick = applySettingsFromUI;
+document.getElementById('settingsOverlay').onclick = (e) => {
+  if (e.target.id === 'settingsOverlay') closeSettings();
+};
+document.getElementById('drawerClose').onclick = () => {
+  document.getElementById('drawerOverlay').classList.add('hidden');
+};
+document.getElementById('drawerOverlay').onclick = (e) => {
+  if (e.target.id === 'drawerOverlay')
+    document.getElementById('drawerOverlay').classList.add('hidden');
+};
 
-/* ============ 键盘 ============ */
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeSettings();
+    document.getElementById('drawerOverlay').classList.add('hidden');
+    return;
+  }
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (!document.getElementById('drawerOverlay').classList.contains('hidden')) return;
+  if (!document.getElementById('settingsOverlay').classList.contains('hidden')) return;
+
   if (!current) return;
   if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault();
