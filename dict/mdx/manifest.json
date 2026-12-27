@@ -4,21 +4,21 @@
       "id": "shinmeikai",
       "name": "新明解国语辞典",
       "type": "mdx",
-      "url": "dict/mdx/shinmeikai.mdx",
-      "enabled": false
+      "url": "dict/mdx/shinmeikai.json",
+      "enabled": true
     },
    {
       "id": "MOJI",
       "name": "MOJI辞典",
       "type": "mdx",
-      "url": "dict/mdx/MOJI.mdx",
+      "url": "dict/mdx/MOJI.json",
       "enabled": true
     },
     {
-      "id": "custom-json",
+      "id": "final",
       "name": "自定义JSON释义",
       "type": "json",
-      "url": "dict/mdx/轻量词典.json",
+      "url": "dict/mdx/final.json",
       "enabled": false
     }
   ]
