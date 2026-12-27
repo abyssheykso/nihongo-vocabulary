@@ -23,7 +23,7 @@
     font-size:13px;color:var(--muted);gap:12px;
   }
   header .stats{display:flex;gap:14px}
-  .header-right{display:flex;gap:10px;align-items:center}
+  .header-right{display:flex;gap:8px;align-items:center}
   main{
     width:100%;max-width:720px;padding:0 16px 24px;flex:1;
     display:flex;flex-direction:column;gap:12px;
@@ -45,9 +45,6 @@
   .gloss ol{margin:0;padding-left:20px}
   .gloss li{margin-bottom:4px}
   .pos{color:var(--muted);font-size:12px;margin-top:10px}
-  .examples{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
-  .example{font-size:14px;line-height:1.6;margin-bottom:8px}
-  .example .en{color:var(--muted);font-size:12px}
   .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   button{
     font:inherit;border:1px solid var(--line);background:#fff;
@@ -102,6 +99,8 @@
   .detail-muted{font-size:13px;color:var(--muted);line-height:1.6}
   .detail-ai{font-size:14px;line-height:1.7;white-space:normal}
   .wk-text{font-size:13px;line-height:1.85;white-space:pre-wrap}
+  .mdx-content{font-size:13px;line-height:1.7;word-break:break-word}
+  .mdx-content img{max-width:100%;height:auto}
   .conj-table{width:100%;border-collapse:collapse;font-size:13px}
   .conj-table th{
     text-align:left;color:var(--muted);font-weight:500;
@@ -191,6 +190,15 @@
     background:#fffbeb;border:1px solid #fde68a;color:#92400e;
     font-size:12px;line-height:1.5;
   }
+  .mdx-list-item{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:8px 10px;border:1px solid var(--line);border-radius:8px;
+    background:#f9fafb;margin-bottom:6px;font-size:13px;
+  }
+  .mdx-list-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .mdx-sub{font-size:11px;color:var(--muted);word-break:break-all}
+  .mdx-actions{display:flex;gap:6px;flex-shrink:0}
+  .mdx-actions button{padding:4px 8px;font-size:12px}
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
     .drawer{padding:16px}
@@ -202,14 +210,16 @@
   <div id="progress">加载中…</div>
   <div class="header-right">
     <div class="stats" id="stats"></div>
+    <button class="icon-btn" id="mdxBtn" title="辞典管理（GitHub 部署 / 本地）">📚</button>
     <button class="icon-btn" id="wordbookBtn" title="已背单词">📖</button>
-    <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
+    <button class="icon-btn" id="settingsBtn" title="设置与进度同步">⚙</button>
   </div>
 </header>
 <main id="main">
   <div class="empty">加载中…</div>
 </main>
 
+<!-- 详细页抽屉 -->
 <div id="drawerOverlay" class="drawer-overlay hidden">
   <div class="drawer" role="dialog" aria-modal="true">
     <div class="drawer-head">
@@ -223,6 +233,7 @@
   </div>
 </div>
 
+<!-- 已背单词弹窗 -->
 <div id="wordbookOverlay" class="modal-overlay hidden">
   <div class="modal wide">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -247,6 +258,52 @@
   </div>
 </div>
 
+<!-- 辞典管理弹窗 -->
+<div id="mdxOverlay" class="modal-overlay hidden">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0;font-size:18px">扩展辞典管理（GitHub 在线 / 本地）</h2>
+      <button class="icon-btn" id="mdxClose">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:0">
+      · <strong>GitHub 部署辞典</strong>：放到仓库 <code>dict/mdx/</code> 并写入 <code>dict/mdx/manifest.json</code>，任何浏览器打开都会自动加载，无需重复导入。<br>
+      · <strong>本地导入辞典</strong>：仅存当前浏览器 IndexedDB（换浏览器需重新导入），适合临时测试。
+    </p>
+
+    <div class="field">
+      <label>① GitHub 在线辞典清单（自动读取 dict/mdx/manifest.json）</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+        <button id="reloadManifestBtn" style="font-size:12px">重新扫描 manifest.json</button>
+        <button id="copyManifestBtn" style="font-size:12px">复制 manifest 模板</button>
+      </div>
+      <div id="onlineMdxStatus" class="detail-muted" style="margin-bottom:8px">检查中…</div>
+      <div id="onlineMdxList"></div>
+    </div>
+
+    <div class="field">
+      <label>手动添加 GitHub 上的辞典地址（.mdx 或 .json）</label>
+      <div style="display:flex;gap:6px">
+        <input id="manualDictUrl" placeholder="例如 dict/mdx/新明解.mdx 或 dict/mdx/词典.json">
+        <button id="addManualDictBtn" class="primary" style="white-space:nowrap">添加</button>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
+
+    <div class="field">
+      <label>② 本地导入（.mdx / .json，存 IndexedDB）</label>
+      <input type="file" id="mdxFileInput" accept=".mdx,.MDX,.json,.JSON">
+      <div id="mdxStatus" class="detail-muted" style="margin-top:6px">尚未导入本地辞典</div>
+      <div id="localMdxList" style="margin-top:8px"></div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button id="mdxDoneBtn" class="primary">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
 <div id="settingsOverlay" class="modal-overlay hidden">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -271,7 +328,7 @@
       <input id="setBaseURL" placeholder="https://api.openai.com/v1">
     </div>
     <div class="field">
-      <label>API Key（仅存本机 localStorage）</label>
+      <label>API Key（仅存本机 localStorage，导出进度时不包含）</label>
       <input id="setApiKey" type="password" placeholder="sk-...">
     </div>
     <div class="field">
@@ -286,7 +343,21 @@
       <button id="settingsCancel">取消</button>
       <button class="primary" id="settingsSave">保存</button>
     </div>
-    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+
+    <div class="field">
+      <label>学习进度跨浏览器同步（FSRS cards + meta）</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="exportProgressBtn">导出进度 JSON</button>
+        <button id="importProgressBtn">导入进度 JSON</button>
+        <input type="file" id="importProgressInput" accept=".json,application/json" class="hidden">
+      </div>
+      <div class="detail-muted" style="margin-top:6px">换设备或换浏览器时，导出后在另一端导入即可恢复复习进度。</div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+
     <div class="field">
       <label>状态诊断</label>
       <div class="diag" id="diagBox">—</div>
@@ -301,6 +372,11 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
 <script>
 /* ============ 全局错误 ============ */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[ch]));
+}
 function showFatal(title, detail) {
   const main = document.getElementById('main');
   if (!main) return;
@@ -317,11 +393,14 @@ window.addEventListener('unhandledrejection', (e) => {
 
 /* ============ 配置 ============ */
 const DB_NAME = 'vocab-fsrs-v1';
+const DB_VERSION = 3;
 const DEFAULT_NEW_PER_DAY = 10;
 const MAX_REVIEW_PER_SESSION = 200;
 const POOL_CANDIDATES = ['dict/pool.json', './dict/pool.json', '/dict/pool.json', 'pool.json'];
-const SETTINGS_KEY = 'vocab_settings_v3';
+const MANIFEST_CANDIDATES = ['dict/mdx/manifest.json', './dict/mdx/manifest.json'];
+const SETTINGS_KEY = 'vocab_settings_v4';
 const AI_CACHE_KEY = 'vocab_ai_cache_v1';
+const ONLINE_DICTS_KEY = 'vocab_online_dicts_v1';
 
 /* ============ AI 提供商 ============ */
 const API_PROVIDERS = {
@@ -440,6 +519,12 @@ const WB_PAGE_SIZE = 20;
 let wbQuery = '';
 let wbFilter = 'all';
 
+/* 辞典状态 */
+let mdxLibClass = null;
+const onlineDictDefs = [];       // { id, name, type, url, source:'manifest'|'manual', enabled, loaded, instance, jsonMap, error }
+const localDicts = new Map();    // id -> { id, name, type, size, instance, jsonMap }
+const dictQueryCache = new Map(); // `${dictId}:${word}` -> html
+
 /* ============ 设置 / 缓存 ============ */
 function loadSettings() {
   const defaults = {
@@ -467,6 +552,13 @@ function saveAICache(cache) {
     localStorage.setItem(AI_CACHE_KEY, JSON.stringify(cache));
   } catch (e) { console.warn('AI 缓存写入失败', e); }
 }
+function loadManualOnlineDicts() {
+  try { return JSON.parse(localStorage.getItem(ONLINE_DICTS_KEY) || '[]'); }
+  catch { return []; }
+}
+function saveManualOnlineDicts(list) {
+  localStorage.setItem(ONLINE_DICTS_KEY, JSON.stringify(list));
+}
 
 /* ============ 工具 ============ */
 const SMALL_KANA = new Set([...'ゃゅょぁぃぅぇぉゎャュョァィゥェォ']);
@@ -493,11 +585,6 @@ function pitchPattern(morae, pitch) {
     for (let i = 1; i < n; i++) seq.push(i < pitch ? 'H' : 'L');
   }
   return { morae, seq };
-}
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, ch => ({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-  }[ch]));
 }
 function sample(arr, n) {
   const a = arr.slice(), out = [];
@@ -619,11 +706,12 @@ function createFallbackScheduler() {
 function openDB() {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) { reject(new Error('当前浏览器不支持 IndexedDB')); return; }
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const d = req.result;
       if (!d.objectStoreNames.contains('cards')) d.createObjectStore('cards', { keyPath: 'id' });
       if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+      if (!d.objectStoreNames.contains('mdx_files')) d.createObjectStore('mdx_files', { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -651,6 +739,17 @@ function clearAllCards(database) {
     tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
   });
 }
+function replaceAllCards(database, cardList, metaObj) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(['cards', 'meta'], 'readwrite');
+    const cs = tx.objectStore('cards');
+    cs.clear();
+    for (const c of cardList) cs.put(c);
+    tx.objectStore('meta').put(metaObj, 'main');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
 function loadMeta(database) {
   return new Promise((resolve, reject) => {
     const req = database.transaction('meta', 'readonly').objectStore('meta').get('main');
@@ -669,6 +768,320 @@ function serializeCard(c) {
 }
 function deserializeCard(raw) {
   return { ...raw, due: toDate(raw.due), last_review: raw.last_review ? toDate(raw.last_review) : undefined };
+}
+
+function putLocalDictFile(database, record) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('mdx_files', 'readwrite');
+    tx.objectStore('mdx_files').put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function loadAllLocalDictFiles(database) {
+  return new Promise((resolve, reject) => {
+    const req = database.transaction('mdx_files', 'readonly').objectStore('mdx_files').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+function deleteLocalDictFile(database, id) {
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction('mdx_files', 'readwrite');
+    tx.objectStore('mdx_files').delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* ============ 辞典解析引擎（MDX + JSON） ============ */
+async function loadMdxLib() {
+  if (mdxLibClass) return mdxLibClass;
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/@karukan/mdict-js/+esm',
+    'https://esm.sh/@karukan/mdict-js',
+  ];
+  for (const u of urls) {
+    try {
+      const mod = await import(u);
+      const cls = mod.MDX || mod.Mdict || (mod.default && (mod.default.MDX || mod.default));
+      if (typeof cls === 'function') {
+        mdxLibClass = cls;
+        return cls;
+      }
+    } catch (e) { console.warn('MDX 解析库加载失败:', u, e); }
+  }
+  return null;
+}
+
+async function createMdxInstanceFromBuffer(buffer) {
+  const cls = await loadMdxLib();
+  if (!cls) throw new Error('MDX 解析库加载失败（请检查网络或 CDN）');
+  try { return new cls(buffer); }
+  catch (e1) {
+    try { return new cls(new Uint8Array(buffer)); }
+    catch (e2) {
+      if (typeof cls.create === 'function') return await cls.create(buffer);
+      throw e2;
+    }
+  }
+}
+
+function parseJsonDictData(data) {
+  const map = new Map();
+  const setEntry = (k, v) => {
+    if (!k || v == null) return;
+    const key = String(k).trim();
+    if (!key) return;
+    map.set(key, typeof v === 'string' ? v : JSON.stringify(v));
+  };
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      if (!item || typeof item !== 'object') continue;
+      const w = item.word || item.term || item.headword || item.title || '';
+      const html = item.html || item.definition || item.content || item.text || item.meaning || '';
+      if (w) setEntry(w, html);
+    }
+  } else if (data && typeof data === 'object') {
+    const src = data.words && typeof data.words === 'object' ? data.words : data;
+    for (const [k, v] of Object.entries(src)) {
+      if (k === 'meta' || k === 'version') continue;
+      setEntry(k, v);
+    }
+  }
+  return map;
+}
+
+async function queryDictInstance(inst, word) {
+  if (!inst) return null;
+  for (const fn of ['lookup', 'get', 'search', 'find']) {
+    if (typeof inst[fn] === 'function') {
+      try {
+        const res = await inst[fn](word);
+        if (res) return res;
+      } catch {}
+    }
+  }
+  return null;
+}
+
+function normalizeDictResult(res) {
+  if (!res) return '';
+  if (typeof res === 'string') return res;
+  if (Array.isArray(res)) return res.map(normalizeDictResult).filter(Boolean).join('<hr>');
+  if (typeof res === 'object') {
+    return res.definition || res.html || res.text || res.meaning || res.content || JSON.stringify(res);
+  }
+  return String(res);
+}
+
+function sanitizeDictHtml(html) {
+  if (!html) return '';
+  if (!/<\/?[a-z][\s\S]*>/i.test(html)) return `<div>${escapeHtml(html)}</div>`;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script, style, iframe, object, embed, link').forEach(el => el.remove());
+  doc.querySelectorAll('*').forEach(el => {
+    [...el.attributes].forEach(attr => {
+      if (/^on/i.test(attr.name) || /javascript:/i.test(attr.value)) el.removeAttribute(attr.name);
+    });
+  });
+  return doc.body.innerHTML.slice(0, 10000);
+}
+
+/* ---------- 在线辞典（GitHub Pages）加载 ---------- */
+function registerOnlineDict(def) {
+  if (!def || !def.url) return;
+  const id = def.id || `${def.type || 'auto'}:${def.url}`;
+  if (onlineDictDefs.some(d => d.id === id)) return;
+  onlineDictDefs.push({
+    id,
+    name: def.name || id,
+    type: (def.type || (def.url.toLowerCase().endsWith('.json') ? 'json' : 'mdx')).toLowerCase(),
+    url: def.url,
+    enabled: def.enabled !== false,
+    source: def.source || 'manifest',
+    loaded: false,
+    instance: null,
+    jsonMap: null,
+    error: '',
+  });
+}
+
+async function ensureOnlineDictLoaded(def) {
+  if (def.loaded || def.loading) return def.loading;
+  def.loading = (async () => {
+    try {
+      const res = await fetchWithTimeout(def.url, {}, 20000);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const ct = (res.headers.get('Content-Type') || '').toLowerCase();
+      if (def.type === 'json' || def.url.toLowerCase().endsWith('.json') || ct.includes('json')) {
+        const data = await res.json();
+        def.jsonMap = parseJsonDictData(data);
+        def.type = 'json';
+      } else {
+        const buf = await res.arrayBuffer();
+        def.instance = await createMdxInstanceFromBuffer(buf);
+        def.type = 'mdx';
+      }
+      def.loaded = true;
+      def.error = '';
+    } catch (e) {
+      def.error = e.message || String(e);
+      console.warn('加载在线辞典失败:', def.name, e);
+    } finally {
+      def.loading = null;
+    }
+  })();
+  return def.loading;
+}
+
+async function loadOnlineManifest() {
+  // 清除旧的 manifest 项（保留 manual）
+  for (let i = onlineDictDefs.length - 1; i >= 0; i--) {
+    if (onlineDictDefs[i].source === 'manifest') onlineDictDefs.splice(i, 1);
+  }
+  let manifestFound = false;
+  const statusEl = document.getElementById('onlineMdxStatus');
+  for (const path of MANIFEST_CANDIDATES) {
+    try {
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (data.dictionaries || data.dicts || []);
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          registerOnlineDict({
+            id: item.id,
+            name: item.name || item.id,
+            type: item.type,
+            url: item.url || item.path,
+            enabled: item.enabled !== false,
+            source: 'manifest',
+          });
+        }
+        manifestFound = true;
+      }
+      break;
+    } catch (e) {
+      console.warn('读取 manifest 失败:', path, e);
+    }
+  }
+  // 合并 localStorage 手动添加的在线辞典
+  for (const item of loadManualOnlineDicts()) {
+    registerOnlineDict({ ...item, source: 'manual' });
+  }
+  if (statusEl) {
+    const mCount = onlineDictDefs.filter(d => d.source === 'manifest').length;
+    statusEl.textContent = manifestFound
+      ? `已从 dict/mdx/manifest.json 读取 ${mCount} 本在线辞典`
+      : '未找到 dict/mdx/manifest.json（可手动添加 .mdx/.json 地址，或复制模板后上传 GitHub）';
+  }
+  renderDictManagerLists();
+}
+
+/* ---------- 本地导入辞典（IndexedDB） ---------- */
+async function initLocalDicts() {
+  const files = await loadAllLocalDictFiles(db);
+  for (const rec of files) {
+    try {
+      if (rec.type === 'json' || rec.name.toLowerCase().endsWith('.json')) {
+        const text = new TextDecoder().decode(rec.buffer);
+        const data = JSON.parse(text);
+        localDicts.set(rec.id, {
+          id: rec.id, name: rec.name, type: 'json', size: rec.size, jsonMap: parseJsonDictData(data),
+        });
+      } else {
+        const inst = await createMdxInstanceFromBuffer(rec.buffer);
+        localDicts.set(rec.id, {
+          id: rec.id, name: rec.name, type: 'mdx', size: rec.size, instance: inst,
+        });
+      }
+    } catch (e) {
+      console.warn('恢复本地辞典失败:', rec.name, e);
+    }
+  }
+}
+
+/* ---------- 查询全部辞典 ---------- */
+async function queryAllDictsForWord(entry) {
+  const candidates = [entry.word, entry.reading].filter(Boolean);
+  const results = [];
+
+  // 在线辞典
+  for (const def of onlineDictDefs) {
+    if (!def.enabled) continue;
+    await ensureOnlineDictLoaded(def);
+    if (def.error) continue;
+
+    for (const q of candidates) {
+      const cacheKey = `${def.id}:${q}`;
+      let html = dictQueryCache.get(cacheKey) || '';
+      if (!html) {
+        try {
+          if (def.type === 'json' && def.jsonMap) {
+            html = def.jsonMap.get(q) || '';
+          } else if (def.instance) {
+            const res = await queryDictInstance(def.instance, q);
+            html = normalizeDictResult(res);
+          }
+          if (html) dictQueryCache.set(cacheKey, html);
+        } catch (e) { console.warn('查询在线辞典失败:', def.name, e); }
+      }
+      if (html) {
+        results.push({ dictName: def.name, sourceTag: 'GitHub', html });
+        break;
+      }
+    }
+  }
+
+  // 本地辞典
+  for (const [, dict] of localDicts) {
+    for (const q of candidates) {
+      const cacheKey = `local:${dict.id}:${q}`;
+      let html = dictQueryCache.get(cacheKey) || '';
+      if (!html) {
+        try {
+          if (dict.type === 'json' && dict.jsonMap) {
+            html = dict.jsonMap.get(q) || '';
+          } else if (dict.instance) {
+            const res = await queryDictInstance(dict.instance, q);
+            html = normalizeDictResult(res);
+          }
+          if (html) dictQueryCache.set(cacheKey, html);
+        } catch (e) { console.warn('查询本地辞典失败:', dict.name, e); }
+      }
+      if (html) {
+        results.push({ dictName: dict.name, sourceTag: '本地', html });
+        break;
+      }
+    }
+  }
+
+  return results;
+}
+
+async function renderDictSectionInto(entry, box) {
+  const hasAny = onlineDictDefs.some(d => d.enabled) || localDicts.size > 0;
+  if (!hasAny) {
+    box.innerHTML = `<div class="detail-muted">尚未配置扩展辞典。点击顶部 📚 可加载 GitHub 部署辞典或本地导入。</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="detail-muted">正在查询扩展辞典…</div>`;
+  try {
+    const results = await queryAllDictsForWord(entry);
+    if (!results.length) {
+      box.innerHTML = `<div class="detail-muted">已启用辞典中未找到「${escapeHtml(entry.word)}」对应词条。</div>`;
+      return;
+    }
+    box.innerHTML = results.map(r => `
+      <div class="meaning-block">
+        <span class="meaning-pos">${escapeHtml(r.dictName)} · ${escapeHtml(r.sourceTag)}</span>
+        <div class="mdx-content">${sanitizeDictHtml(r.html)}</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="detail-muted">扩展辞典查询失败：${escapeHtml(e.message || e)}</div>`;
+  }
 }
 
 /* ============ 加载 pool ============ */
@@ -910,9 +1323,14 @@ function openDetail(entry) {
   document.getElementById('dwReading').textContent = entry.reading && entry.reading !== entry.word ? entry.reading : '';
 
   const body = document.getElementById('drawerBody');
-  body.innerHTML = renderDetailBase(entry) + renderConjugation(entry) + `
+  body.innerHTML = renderDetailBase(entry) +
+    `<section class="detail-section">
+      <h3>扩展辞典（GitHub 部署 / 本地）</h3>
+      <div id="dictBox" class="detail-muted">查询中…</div>
+    </section>` +
+    renderConjugation(entry) + `
     <section class="detail-section">
-      <h3>联网中文释义与双语例句（多源聚合）</h3>
+      <h3>联网中文释义与双语例句</h3>
       <div id="exBox" class="detail-muted">加载中…</div>
     </section>
     <section class="detail-section">
@@ -930,6 +1348,7 @@ function openDetail(entry) {
   `;
 
   document.getElementById('drawerOverlay').classList.remove('hidden');
+  renderDictSectionInto(entry, document.getElementById('dictBox'));
   loadOnlineDetailInto(entry, document.getElementById('exBox'));
   loadWiktionaryInto(entry, document.getElementById('wkBox'));
 
@@ -995,7 +1414,7 @@ function renderDetailBase(entry) {
   return html;
 }
 
-/* ---------- 多源例句与中文释义（Tatoeba + Massif + Immersion Kit + Jisho） ---------- */
+/* ---------- 多源聚合（Tatoeba 正确接口 + Jisho/Massif 容错） ---------- */
 function flattenTatoebaTranslations(translations) {
   const out = [];
   const walk = (v) => {
@@ -1015,18 +1434,17 @@ async function fetchTatoebaExamples(word) {
   if (exampleCache.has(key)) return exampleCache.get(key);
 
   const base = 'https://api.tatoeba.org/unstable/sentences';
-  const common = `lang=jpn&q=${encodeURIComponent(word)}&sort=relevance&limit=4`;
-
+  const common = `lang=jpn&q=${encodeURIComponent(word)}&limit=4`;
   const urls = [
-    `${base}?${common}&showtrans:lang=cmn`,
-    `${base}?${common}&showtrans:lang=eng`,
+    `${base}?${common}&trans=cmn`,
+    `${base}?${common}&trans=eng`,
   ];
 
   const examples = [];
   const errors = [];
   for (const url of urls) {
     try {
-      const { data } = await fetchJsonSmart(url, { method: 'GET' }, 8000);
+      const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 9000);
       const results = data.data || data.results || [];
       for (const r of results) {
         const ja = r.text || (r.sentence && r.sentence.text) || '';
@@ -1052,42 +1470,18 @@ async function fetchMassifExamples(word) {
   if (exampleCache.has(key)) return exampleCache.get(key);
   try {
     const url = `https://massif.la/ja/search?q=${encodeURIComponent(word)}`;
-    const { data } = await fetchJsonSmart(url, { method: 'GET' }, 8000);
+    const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 6000);
     const results = data.results || data.data || [];
     const examples = [];
-    for (const r of results.slice(0, 4)) {
+    for (const r of results.slice(0, 3)) {
       const ja = r.sentence || r.text || r.japanese || '';
-      const en = r.english || r.translation || '';
-      if (ja) examples.push({ ja, zh: '', en, source: 'Massif' });
+      if (ja) examples.push({ ja, zh: '', en: r.english || r.translation || '', source: 'Massif' });
     }
-    const res = { examples, error: examples.length ? '' : '无匹配结果' };
+    const res = { examples, error: '' };
     exampleCache.set(key, res);
     return res;
-  } catch (e) {
-    const res = { examples: [], error: e.message };
-    exampleCache.set(key, res);
-    return res;
-  }
-}
-
-async function fetchImmersionKitExamples(word) {
-  const key = 'ik:' + word;
-  if (exampleCache.has(key)) return exampleCache.get(key);
-  try {
-    const url = `https://api.immersionkit.com/look_up_dictionary?keyword=${encodeURIComponent(word)}&sort=shortness&min_length=10`;
-    const { data } = await fetchJsonSmart(url, { method: 'GET' }, 8000);
-    const results = data.results || data.examples || [];
-    const examples = [];
-    for (const r of results.slice(0, 4)) {
-      const ja = r.sentence || r.japanese || r.text || '';
-      const en = r.english || r.translation || '';
-      if (ja) examples.push({ ja, zh: '', en, source: 'ImmersionKit' });
-    }
-    const res = { examples, error: examples.length ? '' : '无匹配结果' };
-    exampleCache.set(key, res);
-    return res;
-  } catch (e) {
-    const res = { examples: [], error: e.message };
+  } catch {
+    const res = { examples: [], error: '' };
     exampleCache.set(key, res);
     return res;
   }
@@ -1098,7 +1492,7 @@ async function fetchJishoSummary(word) {
   if (exampleCache.has(key)) return exampleCache.get(key);
   try {
     const url = `https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(word)}`;
-    const { data } = await fetchJsonSmart(url, { method: 'GET' }, 8000);
+    const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 5000);
     const matched = (data.data || []).find(item => {
       const forms = (item.japanese || []).map(j => j.word || j.reading);
       return forms.includes(word);
@@ -1117,28 +1511,26 @@ async function fetchJishoSummary(word) {
         }
       }
     }
-    const res = { blocks, error: blocks.length ? '' : '无匹配' };
+    const res = { blocks, error: '' };
     exampleCache.set(key, res);
     return res;
-  } catch (e) {
-    const res = { blocks: [], error: e.message };
+  } catch {
+    const res = { blocks: [], error: '' };
     exampleCache.set(key, res);
     return res;
   }
 }
 
 async function loadOnlineDetailInto(entry, box) {
-  box.textContent = '正在联网聚合多源释义与双语例句…';
+  box.textContent = '正在联网获取中文释义与例句…';
   box.className = 'detail-muted';
 
-  const [tatoeba, massif, ik, jisho] = await Promise.all([
+  const [tatoeba, massif, jisho] = await Promise.all([
     fetchTatoebaExamples(entry.word),
     fetchMassifExamples(entry.word),
-    fetchImmersionKitExamples(entry.word),
     fetchJishoSummary(entry.word),
   ]);
 
-  // 合并所有例句并按日文原句去重（优先保留带中文翻译的）
   const allExamples = [];
   const addExamples = (list) => {
     for (const ex of list) {
@@ -1154,18 +1546,12 @@ async function loadOnlineDetailInto(entry, box) {
   };
   addExamples(tatoeba.examples);
   addExamples(massif.examples);
-  addExamples(ik.examples);
 
   const onlineBlocks = [];
-
-  // 1) 如果 Jisho 有结果，按词性生成参考块
   if (jisho.blocks.length) {
-    for (const b of jisho.blocks) {
-      onlineBlocks.push({ pos: b.pos, zh: '', en: b.en, examples: [], local: false });
-    }
+    for (const b of jisho.blocks) onlineBlocks.push({ pos: b.pos, zh: '', en: b.en, examples: [], local: false });
   }
 
-  // 2) 如果没有任何在线中文释义，用本地中文释义兜底
   const hasOnlineZh = allExamples.some(ex => ex.zh);
   if (!hasOnlineZh) {
     const localZh = (entry.glossZh || []).join('；');
@@ -1188,19 +1574,14 @@ async function loadOnlineDetailInto(entry, box) {
     }
   }
 
-  // 3) 例句挂到第一个块
-  if (allExamples.length && onlineBlocks.length) {
-    onlineBlocks[0].examples = allExamples;
-  } else if (allExamples.length && !onlineBlocks.length) {
+  if (allExamples.length && onlineBlocks.length) onlineBlocks[0].examples = allExamples;
+  else if (allExamples.length && !onlineBlocks.length) {
     onlineBlocks.push({
       pos: mapJmPos(entry.pos).join(' / ') || '例句',
-      zh: '',
-      en: '',
-      examples: allExamples,
+      zh: '', en: '', examples: allExamples,
     });
   }
 
-  // 4) 渲染
   let html = '';
   for (const b of onlineBlocks) {
     html += `<div class="meaning-block">`;
@@ -1223,14 +1604,8 @@ async function loadOnlineDetailInto(entry, box) {
     html += `</div>`;
   }
 
-  // 5) 状态汇总
-  const statusLines = [];
-  if (tatoeba.error) statusLines.push(`Tatoeba: ${tatoeba.error}`);
-  if (massif.error) statusLines.push(`Massif: ${massif.error}`);
-  if (ik.error) statusLines.push(`Immersion Kit: ${ik.error}`);
-  if (jisho.error) statusLines.push(`Jisho: ${jisho.error}`);
-  if (statusLines.length) {
-    html += `<div class="online-status">部分源未响应：<br>${statusLines.map(escapeHtml).join('<br>')}<br>可检查 Cloudflare Worker 代理是否开启或更换节点。</div>`;
+  if (tatoeba.error) {
+    html += `<div class="online-status">例句源暂未返回结果：${escapeHtml(tatoeba.error)}。已用本地中文释义兜底。</div>`;
   }
 
   box.className = '';
@@ -1446,6 +1821,165 @@ function openWordbook() {
   document.getElementById('wordbookOverlay').classList.remove('hidden');
 }
 
+/* ============ 辞典管理弹窗 ============ */
+function renderDictManagerLists() {
+  const onlineEl = document.getElementById('onlineMdxList');
+  const localEl = document.getElementById('localMdxList');
+  const localStatus = document.getElementById('mdxStatus');
+
+  if (!onlineDictDefs.length) {
+    onlineEl.innerHTML = `<div class="detail-muted" style="margin-bottom:6px">暂无 GitHub 在线辞典</div>`;
+  } else {
+    onlineEl.innerHTML = onlineDictDefs.map(d => `
+      <div class="mdx-list-item">
+        <div class="mdx-list-main">
+          <strong>${escapeHtml(d.name)}</strong>
+          <span class="mdx-sub">${escapeHtml(d.type.toUpperCase())} · ${escapeHtml(d.url)} · ${d.source === 'manifest' ? 'manifest 自动加载' : '手动添加'}</span>
+        </div>
+        <div class="mdx-actions">
+          <button data-toggle-online="${escapeHtml(d.id)}">${d.enabled ? '停用' : '启用'}</button>
+          ${d.source === 'manual' ? `<button data-del-online="${escapeHtml(d.id)}">删除</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+    onlineEl.querySelectorAll('[data-toggle-online]').forEach(btn => {
+      btn.onclick = () => {
+        const def = onlineDictDefs.find(x => x.id === btn.dataset.toggleOnline);
+        if (def) { def.enabled = !def.enabled; renderDictManagerLists(); }
+      };
+    });
+    onlineEl.querySelectorAll('[data-del-online]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.dataset.delOnline;
+        const idx = onlineDictDefs.findIndex(x => x.id === id);
+        if (idx >= 0) onlineDictDefs.splice(idx, 1);
+        const saved = loadManualOnlineDicts().filter(x => (x.id || x.url) !== id && x.url !== id);
+        saveManualOnlineDicts(saved);
+        renderDictManagerLists();
+      };
+    });
+  }
+
+  localStatus.textContent = localDicts.size
+    ? `已导入 ${localDicts.size} 本本地辞典`
+    : '尚未导入本地辞典';
+
+  if (!localDicts.size) {
+    localEl.innerHTML = '';
+  } else {
+    localEl.innerHTML = [...localDicts.values()].map(d => `
+      <div class="mdx-list-item">
+        <div class="mdx-list-main">
+          <strong>${escapeHtml(d.name)}</strong>
+          <span class="mdx-sub">${escapeHtml(d.type.toUpperCase())} · ${(d.size / 1024 / 1024).toFixed(1)} MB · 仅当前浏览器</span>
+        </div>
+        <div class="mdx-actions">
+          <button data-del-local="${escapeHtml(d.id)}">删除</button>
+        </div>
+      </div>
+    `).join('');
+    localEl.querySelectorAll('[data-del-local]').forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.dataset.delLocal;
+        await deleteLocalDictFile(db, id);
+        localDicts.delete(id);
+        dictQueryCache.clear();
+        renderDictManagerLists();
+      };
+    });
+  }
+}
+
+function openDictManager() {
+  renderDictManagerLists();
+  document.getElementById('mdxOverlay').classList.remove('hidden');
+}
+
+async function handleLocalDictUpload(file) {
+  const statusEl = document.getElementById('mdxStatus');
+  if (!file) return;
+  statusEl.textContent = `正在解析 ${file.name}（${(file.size / 1024 / 1024).toFixed(1)} MB）…`;
+  try {
+    const buffer = await file.arrayBuffer();
+    const id = `${file.name}_${file.size}`;
+    const isJson = file.name.toLowerCase().endsWith('.json');
+    if (isJson) {
+      const text = new TextDecoder().decode(buffer);
+      const data = JSON.parse(text);
+      await putLocalDictFile(db, { id, name: file.name, size: file.size, type: 'json', buffer });
+      localDicts.set(id, { id, name: file.name, type: 'json', size: file.size, jsonMap: parseJsonDictData(data) });
+    } else {
+      const inst = await createMdxInstanceFromBuffer(buffer);
+      await putLocalDictFile(db, { id, name: file.name, size: file.size, type: 'mdx', buffer });
+      localDicts.set(id, { id, name: file.name, type: 'mdx', size: file.size, instance: inst });
+    }
+    dictQueryCache.clear();
+    renderDictManagerLists();
+    statusEl.textContent = `✅ 已导入 ${file.name}`;
+  } catch (e) {
+    console.error('本地辞典导入失败', e);
+    statusEl.textContent = `❌ 导入失败：${e.message || e}`;
+  }
+}
+
+/* ============ 学习进度导出 / 导入 ============ */
+function exportProgressJson() {
+  const payload = {
+    app: 'vocab-html',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    meta: meta ? { ...meta } : null,
+    cards: cards.map(serializeCard),
+    settings: {
+      newPerDay: settings.newPerDay,
+      aiProvider: settings.aiProvider,
+      aiBaseURL: settings.aiBaseURL,
+      aiModel: settings.aiModel,
+      corsProxy: settings.corsProxy,
+    },
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `vocab-progress-${ymd(new Date())}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importProgressJson(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data || !Array.isArray(data.cards)) throw new Error('JSON 格式不正确，缺少 cards 数组');
+    if (!confirm(`将导入 ${data.cards.length} 张卡片并覆盖当前学习进度，确定继续？`)) return;
+
+    const importedCards = data.cards.map(raw => serializeCard(deserializeCard(raw)));
+    const importedMeta = {
+      newPerDay: (data.meta && data.meta.newPerDay) || settings.newPerDay || DEFAULT_NEW_PER_DAY,
+      newDoneToday: (data.meta && data.meta.newDoneToday) || 0,
+      lastNewDate: (data.meta && data.meta.lastNewDate) || ymd(new Date()),
+    };
+
+    await replaceAllCards(db, importedCards, importedMeta);
+    cards = importedCards.map(deserializeCard);
+    cardMap = new Map(cards.map(c => [String(c.id), c]));
+    meta = importedMeta;
+
+    if (data.settings) {
+      settings = { ...settings, ...data.settings };
+      saveSettings(settings);
+    }
+    await buildSession();
+    nextCard();
+    refreshDiag();
+    alert(`已导入 ${cards.length} 张卡片`);
+  } catch (e) {
+    alert('导入失败：' + (e.message || e));
+  }
+}
+
 /* ============ 设置弹窗 ============ */
 function openSettings() {
   document.getElementById('setNewPerDay').value = settings.newPerDay || DEFAULT_NEW_PER_DAY;
@@ -1491,6 +2025,8 @@ function refreshDiag() {
   lines.push(`current: ${current ? current.entry.word : '(空)'}`);
   lines.push(`scheduler: ${schedulerMode}`);
   lines.push(`corsProxy: ${settings && settings.corsProxy ? settings.corsProxy : '(未设置)'}`);
+  lines.push(`在线辞典: ${onlineDictDefs.filter(d => d.enabled).length} 本启用 / ${onlineDictDefs.length} 本共`);
+  lines.push(`本地辞典: ${localDicts.size} 本`);
   if (meta) lines.push(`meta: newPerDay=${meta.newPerDay}, newDoneToday=${meta.newDoneToday}, lastNewDate=${meta.lastNewDate}`);
   document.getElementById('diagBox').textContent = lines.join('\n');
 }
@@ -1510,13 +2046,13 @@ document.getElementById('resetProgress').onclick = async () => {
 async function init() {
   try {
     settings = loadSettings();
-    document.getElementById('main').innerHTML = `<div class="empty">1/4 加载调度器…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">1/6 加载调度器…</div>`;
     await loadScheduler();
 
-    document.getElementById('main').innerHTML = `<div class="empty">2/4 加载词库 dict/pool.json…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">2/6 加载词库 dict/pool.json…</div>`;
     pool = await loadPool();
 
-    document.getElementById('main').innerHTML = `<div class="empty">3/4 加载学习进度…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">3/6 加载学习进度…</div>`;
     db = await openDB();
     cards = (await loadAllCards(db)).map(deserializeCard);
     cardMap = new Map(cards.map(c => [String(c.id), c]));
@@ -1525,7 +2061,13 @@ async function init() {
     if (!meta) meta = { newPerDay: settings.newPerDay || DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
     if (typeof meta.newPerDay !== 'number') meta.newPerDay = settings.newPerDay || DEFAULT_NEW_PER_DAY;
 
-    document.getElementById('main').innerHTML = `<div class="empty">4/4 准备今日队列…</div>`;
+    document.getElementById('main').innerHTML = `<div class="empty">4/6 恢复本地辞典…</div>`;
+    await initLocalDicts();
+
+    document.getElementById('main').innerHTML = `<div class="empty">5/6 扫描 GitHub 辞典清单…</div>`;
+    await loadOnlineManifest();
+
+    document.getElementById('main').innerHTML = `<div class="empty">6/6 准备今日队列…</div>`;
     await buildSession();
     nextCard();
   } catch (err) { console.error(err); showFatal('启动失败', (err && err.stack) || String(err)); }
@@ -1537,6 +2079,65 @@ document.getElementById('settingsClose').onclick = closeSettings;
 document.getElementById('settingsCancel').onclick = closeSettings;
 document.getElementById('settingsSave').onclick = applySettingsFromUI;
 document.getElementById('settingsOverlay').onclick = (e) => { if (e.target.id === 'settingsOverlay') closeSettings(); };
+
+document.getElementById('mdxBtn').onclick = openDictManager;
+document.getElementById('mdxClose').onclick = () => document.getElementById('mdxOverlay').classList.add('hidden');
+document.getElementById('mdxDoneBtn').onclick = () => document.getElementById('mdxOverlay').classList.add('hidden');
+document.getElementById('mdxOverlay').onclick = (e) => { if (e.target.id === 'mdxOverlay') document.getElementById('mdxOverlay').classList.add('hidden'); };
+document.getElementById('mdxFileInput').onchange = (e) => {
+  const f = e.target.files[0];
+  if (f) handleLocalDictUpload(f);
+  e.target.value = '';
+};
+
+document.getElementById('reloadManifestBtn').onclick = async () => {
+  dictQueryCache.clear();
+  await loadOnlineManifest();
+};
+
+document.getElementById('copyManifestBtn').onclick = async () => {
+  const sample = JSON.stringify({
+    dictionaries: [
+      {
+        id: 'shinmeikai',
+        name: '新明解国语辞典',
+        type: 'mdx',
+        url: 'dict/mdx/新明解.mdx',
+        enabled: true
+      }
+    ]
+  }, null, 2);
+  try {
+    await navigator.clipboard.writeText(sample);
+    alert('已复制 manifest.json 模板，请粘贴到仓库的 dict/mdx/manifest.json');
+  } catch {
+    prompt('复制以下 JSON 到 dict/mdx/manifest.json：', sample);
+  }
+};
+
+document.getElementById('addManualDictBtn').onclick = () => {
+  const input = document.getElementById('manualDictUrl');
+  const url = input.value.trim();
+  if (!url) return;
+  const name = url.split('/').pop() || url;
+  const id = 'manual:' + url;
+  const saved = loadManualOnlineDicts();
+  if (!saved.some(x => x.url === url)) {
+    saved.push({ id, name, url, type: url.toLowerCase().endsWith('.json') ? 'json' : 'mdx', enabled: true });
+    saveManualOnlineDicts(saved);
+  }
+  registerOnlineDict({ id, name, url, type: url.toLowerCase().endsWith('.json') ? 'json' : 'mdx', enabled: true, source: 'manual' });
+  input.value = '';
+  renderDictManagerLists();
+};
+
+document.getElementById('exportProgressBtn').onclick = exportProgressJson;
+document.getElementById('importProgressBtn').onclick = () => document.getElementById('importProgressInput').click();
+document.getElementById('importProgressInput').onchange = (e) => {
+  const f = e.target.files[0];
+  if (f) importProgressJson(f);
+  e.target.value = '';
+};
 
 document.getElementById('wordbookBtn').onclick = openWordbook;
 document.getElementById('wordbookClose').onclick = () => document.getElementById('wordbookOverlay').classList.add('hidden');
@@ -1554,12 +2155,14 @@ document.addEventListener('keydown', (e) => {
     closeSettings();
     document.getElementById('drawerOverlay').classList.add('hidden');
     document.getElementById('wordbookOverlay').classList.add('hidden');
+    document.getElementById('mdxOverlay').classList.add('hidden');
     return;
   }
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
   if (!document.getElementById('drawerOverlay').classList.contains('hidden')) return;
   if (!document.getElementById('settingsOverlay').classList.contains('hidden')) return;
   if (!document.getElementById('wordbookOverlay').classList.contains('hidden')) return;
+  if (!document.getElementById('mdxOverlay').classList.contains('hidden')) return;
   if (!current) return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!current.revealed) reveal(); }
   else if (current.revealed && ['1','2','3','4'].includes(e.key)) rate(parseInt(e.key, 10));
