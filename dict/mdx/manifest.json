@@ -12,7 +12,7 @@
       "name": "MOJI辞典",
       "type": "mdx",
       "url": "dict/mdx/MOJI.json",
-      "enabled": true
+      "enabled": false
     },
     {
       "id": "final",
