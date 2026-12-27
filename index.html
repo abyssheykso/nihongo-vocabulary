@@ -98,7 +98,6 @@
   .detail-meta,.detail-pos{font-size:12px;color:var(--muted);margin-bottom:8px}
   .detail-muted{font-size:13px;color:var(--muted);line-height:1.6}
   .detail-ai{font-size:14px;line-height:1.7;white-space:normal}
-  .wk-text{font-size:13px;line-height:1.85;white-space:pre-wrap}
   .mdx-content{font-size:13px;line-height:1.7;word-break:break-word}
   .mdx-content img{max-width:100%;height:auto}
   .conj-table{width:100%;border-collapse:collapse;font-size:13px}
@@ -199,6 +198,20 @@
   .mdx-sub{font-size:11px;color:var(--muted);word-break:break-all}
   .mdx-actions{display:flex;gap:6px;flex-shrink:0}
   .mdx-actions button{padding:4px 8px;font-size:12px}
+  /* Wiktionary 结构化美化 */
+  .wk-wrap{display:flex;flex-direction:column;gap:8px}
+  .wk-head{
+    font-size:13px;font-weight:600;color:var(--accent);
+    margin-top:4px;padding-left:8px;border-left:3px solid var(--accent);
+  }
+  .wk-term{font-size:14px;font-weight:600;color:#111}
+  .wk-para{font-size:13px;line-height:1.7;color:#374151}
+  .wk-defs{margin:0 0 0 18px;padding:0;font-size:13px;line-height:1.7;color:#374151}
+  .wk-defs li{margin-bottom:3px}
+  .wk-note{
+    font-size:12px;color:var(--muted);background:#fff;
+    border:1px solid var(--line);border-radius:6px;padding:6px 8px;
+  }
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
     .drawer{padding:16px}
@@ -219,7 +232,6 @@
   <div class="empty">加载中…</div>
 </main>
 
-<!-- 详细页抽屉 -->
 <div id="drawerOverlay" class="drawer-overlay hidden">
   <div class="drawer" role="dialog" aria-modal="true">
     <div class="drawer-head">
@@ -233,7 +245,6 @@
   </div>
 </div>
 
-<!-- 已背单词弹窗 -->
 <div id="wordbookOverlay" class="modal-overlay hidden">
   <div class="modal wide">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -258,7 +269,6 @@
   </div>
 </div>
 
-<!-- 辞典管理弹窗 -->
 <div id="mdxOverlay" class="modal-overlay hidden">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -266,8 +276,8 @@
       <button class="icon-btn" id="mdxClose">✕</button>
     </div>
     <p style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:0">
-      · <strong>GitHub 部署辞典</strong>：放到仓库 <code>dict/mdx/</code> 并写入 <code>dict/mdx/manifest.json</code>，任何浏览器打开都会自动加载，无需重复导入。<br>
-      · <strong>本地导入辞典</strong>：仅存当前浏览器 IndexedDB（换浏览器需重新导入），适合临时测试。
+      · <strong>GitHub 部署辞典</strong>：放到仓库 <code>dict/mdx/</code> 并写入 <code>dict/mdx/manifest.json</code>，任何浏览器打开都会自动加载。<br>
+      · <strong>本地导入辞典</strong>：仅存当前浏览器 IndexedDB（换浏览器需重新导入）。
     </p>
 
     <div class="field">
@@ -283,7 +293,7 @@
     <div class="field">
       <label>手动添加 GitHub 上的辞典地址（.mdx 或 .json）</label>
       <div style="display:flex;gap:6px">
-        <input id="manualDictUrl" placeholder="例如 dict/mdx/新明解.mdx 或 dict/mdx/词典.json">
+        <input id="manualDictUrl" placeholder="例如 dict/mdx/moji.json">
         <button id="addManualDictBtn" class="primary" style="white-space:nowrap">添加</button>
       </div>
     </div>
@@ -303,7 +313,6 @@
   </div>
 </div>
 
-<!-- 设置弹窗 -->
 <div id="settingsOverlay" class="modal-overlay hidden">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -371,7 +380,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
 <script>
-/* ============ 全局错误 ============ */
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, ch => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -391,7 +399,6 @@ window.addEventListener('unhandledrejection', (e) => {
   showFatal('异步错误', String(e.reason && e.reason.stack || e.reason));
 });
 
-/* ============ 配置 ============ */
 const DB_NAME = 'vocab-fsrs-v1';
 const DB_VERSION = 3;
 const DEFAULT_NEW_PER_DAY = 10;
@@ -402,7 +409,6 @@ const SETTINGS_KEY = 'vocab_settings_v4';
 const AI_CACHE_KEY = 'vocab_ai_cache_v1';
 const ONLINE_DICTS_KEY = 'vocab_online_dicts_v1';
 
-/* ============ AI 提供商 ============ */
 const API_PROVIDERS = {
   openai: {
     name: 'OpenAI 兼容',
@@ -496,7 +502,6 @@ const API_PROVIDERS = {
   },
 };
 
-/* ============ 状态 ============ */
 let pool = null;
 let db = null;
 let cards = [];
@@ -519,13 +524,11 @@ const WB_PAGE_SIZE = 20;
 let wbQuery = '';
 let wbFilter = 'all';
 
-/* 辞典状态 */
 let mdxLibClass = null;
 const onlineDictDefs = [];
 const localDicts = new Map();
 const dictQueryCache = new Map();
 
-/* ============ 设置 / 缓存 ============ */
 function loadSettings() {
   const defaults = {
     newPerDay: DEFAULT_NEW_PER_DAY,
@@ -560,7 +563,6 @@ function saveManualOnlineDicts(list) {
   localStorage.setItem(ONLINE_DICTS_KEY, JSON.stringify(list));
 }
 
-/* ============ 工具 ============ */
 const SMALL_KANA = new Set([...'ゃゅょぁぃぅぇぉゎャュョァィゥェォ']);
 function toMorae(reading) {
   const out = [];
@@ -657,7 +659,6 @@ function mapJmPos(posList) {
   return [...out];
 }
 
-/* ============ TS-FSRS 加载 ============ */
 async function loadScheduler() {
   const urls = [
     'https://cdn.jsdelivr.net/npm/ts-fsrs@5/+esm',
@@ -702,7 +703,6 @@ function createFallbackScheduler() {
   };
 }
 
-/* ============ IndexedDB ============ */
 function openDB() {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) { reject(new Error('当前浏览器不支持 IndexedDB')); return; }
@@ -794,10 +794,8 @@ function deleteLocalDictFile(database, id) {
   });
 }
 
-/* ============ 辞典解析引擎（MDX + JSON） ============ */
 async function loadMdxLib() {
   if (mdxLibClass) return mdxLibClass;
-  // 换用 js-mdict 库
   const urls = [
     'https://cdn.jsdelivr.net/npm/js-mdict/+esm',
     'https://esm.sh/js-mdict',
@@ -805,15 +803,12 @@ async function loadMdxLib() {
   for (const u of urls) {
     try {
       const mod = await import(u);
-      // js-mdict 的导出类名为 MDX
       const cls = mod.MDX || (mod.default && mod.default.MDX);
       if (typeof cls === 'function') {
         mdxLibClass = cls;
         return cls;
       }
-    } catch (e) {
-      console.warn('js-mdict 解析库加载失败:', u, e);
-    }
+    } catch (e) { console.warn('js-mdict 解析库加载失败:', u, e); }
   }
   return null;
 }
@@ -821,13 +816,10 @@ async function loadMdxLib() {
 async function createMdxInstanceFromBuffer(buffer) {
   const cls = await loadMdxLib();
   if (!cls) throw new Error('MDX 解析库加载失败（请检查网络或 CDN）');
-  try {
-    // js-mdict 可以直接用 ArrayBuffer 或 Uint8Array 初始化
-    return new cls(buffer);
-  } catch (e1) {
-    try {
-      return new cls(new Uint8Array(buffer));
-    } catch (e2) {
+  try { return new cls(buffer); }
+  catch (e1) {
+    try { return new cls(new Uint8Array(buffer)); }
+    catch (e2) {
       if (typeof cls.create === 'function') return await cls.create(buffer);
       throw e2;
     }
@@ -895,7 +887,6 @@ function sanitizeDictHtml(html) {
   return doc.body.innerHTML.slice(0, 10000);
 }
 
-/* ---------- 在线辞典（GitHub Pages）加载 ---------- */
 function registerOnlineDict(def) {
   if (!def || !def.url) return;
   const id = def.id || `${def.type || 'auto'}:${def.url}`;
@@ -922,8 +913,12 @@ async function ensureOnlineDictLoaded(def) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const ct = (res.headers.get('Content-Type') || '').toLowerCase();
       if (def.type === 'json' || def.url.toLowerCase().endsWith('.json') || ct.includes('json')) {
-        const data = await res.json();
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); }
+        catch (e) { throw new Error('JSON 解析失败（可能只是把 .txt 改名为 .json，并非合法 JSON）'); }
         def.jsonMap = parseJsonDictData(data);
+        if (!def.jsonMap.size) throw new Error('JSON 内容为空或结构不支持');
         def.type = 'json';
       } else {
         const buf = await res.arrayBuffer();
@@ -984,7 +979,6 @@ async function loadOnlineManifest() {
   renderDictManagerLists();
 }
 
-/* ---------- 本地导入辞典（IndexedDB） ---------- */
 async function initLocalDicts() {
   const files = await loadAllLocalDictFiles(db);
   for (const rec of files) {
@@ -1007,15 +1001,18 @@ async function initLocalDicts() {
   }
 }
 
-/* ---------- 查询全部辞典 ---------- */
 async function queryAllDictsForWord(entry) {
   const candidates = [entry.word, entry.reading].filter(Boolean);
   const results = [];
+  const errors = [];
 
   for (const def of onlineDictDefs) {
     if (!def.enabled) continue;
     await ensureOnlineDictLoaded(def);
-    if (def.error) continue;
+    if (def.error) {
+      errors.push({ name: def.name, error: def.error });
+      continue;
+    }
 
     for (const q of candidates) {
       const cacheKey = `${def.id}:${q}`;
@@ -1060,7 +1057,7 @@ async function queryAllDictsForWord(entry) {
     }
   }
 
-  return results;
+  return { results, errors };
 }
 
 async function renderDictSectionInto(entry, box) {
@@ -1071,23 +1068,28 @@ async function renderDictSectionInto(entry, box) {
   }
   box.innerHTML = `<div class="detail-muted">正在查询扩展辞典…</div>`;
   try {
-    const results = await queryAllDictsForWord(entry);
-    if (!results.length) {
-      box.innerHTML = `<div class="detail-muted">已启用辞典中未找到「${escapeHtml(entry.word)}」对应词条。</div>`;
-      return;
+    const { results, errors } = await queryAllDictsForWord(entry);
+    let html = '';
+    if (results.length) {
+      html += results.map(r => `
+        <div class="meaning-block">
+          <span class="meaning-pos">${escapeHtml(r.dictName)} · ${escapeHtml(r.sourceTag)}</span>
+          <div class="mdx-content">${sanitizeDictHtml(r.html)}</div>
+        </div>
+      `).join('');
     }
-    box.innerHTML = results.map(r => `
-      <div class="meaning-block">
-        <span class="meaning-pos">${escapeHtml(r.dictName)} · ${escapeHtml(r.sourceTag)}</span>
-        <div class="mdx-content">${sanitizeDictHtml(r.html)}</div>
-      </div>
-    `).join('');
+    if (errors.length) {
+      html += `<div class="online-status">辞典加载失败：<br>${errors.map(e => `${escapeHtml(e.name)}：${escapeHtml(e.error)}`).join('<br>')}</div>`;
+    }
+    if (!html) {
+      html = `<div class="detail-muted">已启用辞典中未找到「${escapeHtml(entry.word)}」对应词条。</div>`;
+    }
+    box.innerHTML = html;
   } catch (e) {
     box.innerHTML = `<div class="detail-muted">扩展辞典查询失败：${escapeHtml(e.message || e)}</div>`;
   }
 }
 
-/* ============ 加载 pool ============ */
 async function loadPool() {
   const errors = [];
   for (const path of POOL_CANDIDATES) {
@@ -1104,7 +1106,6 @@ async function loadPool() {
   throw new Error('找不到 dict/pool.json\n\n尝试过的路径:\n' + errors.map(e => '  - ' + e).join('\n'));
 }
 
-/* ============ 会话 ============ */
 async function buildSession() {
   const now = new Date();
   const today = ymd(now);
@@ -1135,7 +1136,6 @@ async function buildSession() {
   session = queue;
 }
 
-/* ============ 主界面渲染 ============ */
 function render() {
   const main = document.getElementById('main');
   if (!current) {
@@ -1209,7 +1209,6 @@ function bindEvents() {
 }
 function reveal() { if (!current || current.revealed) return; current.revealed = true; render(); }
 
-/* ============ 评分 ============ */
 async function rate(rating) {
   if (!current || !current.revealed) return;
   const { card, entry, isNew } = current;
@@ -1231,7 +1230,6 @@ async function rate(rating) {
 }
 function nextCard() { current = session.shift() || null; if (current) current.revealed = false; render(); }
 
-/* ============ 日语活用引擎 ============ */
 const GODAN_ROW = {
   'う': { a:'わ', i:'い', e:'え', o:'お', te:'って', ta:'った' },
   'く': { a:'か', i:'き', e:'け', o:'こ', te:'いて', ta:'いた' },
@@ -1320,7 +1318,6 @@ function renderConjugation(entry) {
   return html;
 }
 
-/* ============ 详细页 ============ */
 function openDetail(entry) {
   document.getElementById('dwWord').textContent = entry.word;
   document.getElementById('dwReading').textContent = entry.reading && entry.reading !== entry.word ? entry.reading : '';
@@ -1417,7 +1414,6 @@ function renderDetailBase(entry) {
   return html;
 }
 
-/* ---------- 多源聚合（Tatoeba 修复版） ---------- */
 function flattenTatoebaTranslations(translations) {
   const out = [];
   const walk = (v) => {
@@ -1438,7 +1434,6 @@ async function fetchTatoebaExamples(word) {
 
   const base = 'https://api.tatoeba.org/unstable/sentences';
   const common = `lang=jpn&q=${encodeURIComponent(word)}&sort=relevance&limit=4`;
-  // 使用正确的 showtrans:lang 参数
   const urls = [
     `${base}?${common}&showtrans:lang=cmn`,
     `${base}?${common}&showtrans:lang=eng`,
@@ -1616,12 +1611,27 @@ async function loadOnlineDetailInto(entry, box) {
   box.innerHTML = html;
 }
 
-/* ---------- Wiktionary（HTML 解析） ---------- */
-function extractJapaneseFromWiktionaryHtml(html) {
+/* ---------- Wiktionary 结构化美化版 ---------- */
+function extractJapaneseWiktionaryHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const cleanInline = (s) => String(s || '').replace(/\[\d+\]/g, '').replace(/\[\?\]/g, '').replace(/\[編集\]/g, '').replace(/\u00a0/g, ' ').replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, ' ').trim();
-  const nodeText = (el) => { if (!el) return ''; const clone = el.cloneNode(true); clone.querySelectorAll('.mw-editsection, sup.reference, .reference, style, script').forEach(x => x.remove()); return cleanInline(clone.textContent); };
-  const getHeading = (el) => { if (!el || el.nodeType !== 1) return null; if (/^H[1-6]$/.test(el.tagName)) return el; return el.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6'); };
+  const cleanInline = (s) => String(s || '')
+    .replace(/\[\d+\]/g, '')
+    .replace(/\[\?\]/g, '')
+    .replace(/\[編集\]/g, '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const nodeText = (el) => {
+    if (!el) return '';
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('.mw-editsection, sup.reference, .reference, style, script').forEach(x => x.remove());
+    return cleanInline(clone.textContent);
+  };
+  const getHeading = (el) => {
+    if (!el || el.nodeType !== 1) return null;
+    if (/^H[1-6]$/.test(el.tagName)) return el;
+    return el.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6');
+  };
 
   const h2s = Array.from(doc.querySelectorAll('h2'));
   const jpH2 = h2s.find(h => {
@@ -1634,45 +1644,84 @@ function extractJapaneseFromWiktionaryHtml(html) {
   if (jpH2.parentElement && jpH2.parentElement.classList.contains('mw-heading')) startEl = jpH2.parentElement;
 
   const SKIP_SECTIONS = new Set(['発音', '翻訳', '活用', '脚注', '注釈', '出典', '参考文献', '関連項目', 'カテゴリ', '外部リンク', '派生語']);
-  const lines = []; const topNotes = [];
+  const blocks = [];
+  const notes = [];
+
   const prev = startEl.previousElementSibling;
   if (prev && (prev.matches('.hatnote, .dablink, .rellink, #hatnote') || /hatnote|dablink|rellink/i.test(prev.className || ''))) {
-    const t = nodeText(prev); if (t) topNotes.push(t);
+    const t = nodeText(prev);
+    if (t) notes.push(t);
   }
-  let skip = false; let el = startEl.nextElementSibling;
+
+  let skip = false;
+  let el = startEl.nextElementSibling;
   while (el) {
     const heading = getHeading(el);
     if (heading) {
-      const tag = heading.tagName.toUpperCase(); const title = nodeText(heading);
+      const tag = heading.tagName.toUpperCase();
+      const title = nodeText(heading);
       if (tag === 'H2') break;
       if (SKIP_SECTIONS.has(title)) skip = true;
-      else { skip = false; if (title) { if (lines.length && lines[lines.length - 1] !== '') lines.push(''); lines.push(title); } }
-      el = el.nextElementSibling; continue;
+      else {
+        skip = false;
+        if (title) blocks.push({ type: 'head', text: title });
+      }
+      el = el.nextElementSibling;
+      continue;
     }
     if (skip) { el = el.nextElementSibling; continue; }
+
     if (el.matches('.hatnote, .dablink, .rellink, #hatnote') || /hatnote|dablink|rellink/i.test(el.className || '')) {
-      const t = nodeText(el); if (t && !topNotes.includes(t)) topNotes.push(t);
-      el = el.nextElementSibling; continue;
+      const t = nodeText(el);
+      if (t && !notes.includes(t)) notes.push(t);
+      el = el.nextElementSibling;
+      continue;
     }
     if (el.tagName === 'TABLE') { el = el.nextElementSibling; continue; }
-    if (el.tagName === 'P') { const t = nodeText(el); if (t) lines.push(t.replace(/([^\s(【])(\()/g, '$1 $2')); el = el.nextElementSibling; continue; }
+
+    if (el.tagName === 'P') {
+      const t = nodeText(el);
+      if (t) blocks.push({ type: 'term', text: t.replace(/([^\s(【])(\()/g, '$1 $2') });
+      el = el.nextElementSibling;
+      continue;
+    }
     if (el.tagName === 'OL') {
-      Array.from(el.children).filter(c => c.tagName === 'LI').forEach((li, idx) => {
-        const clone = li.cloneNode(true); clone.querySelectorAll('ul, ol, dl').forEach(x => x.remove());
-        const t = nodeText(clone); if (t) lines.push(`${idx + 1}. ${t}`);
-      });
-      el = el.nextElementSibling; continue;
+      const items = Array.from(el.children).filter(c => c.tagName === 'LI').map(li => {
+        const clone = li.cloneNode(true);
+        clone.querySelectorAll('ul, ol, dl').forEach(x => x.remove());
+        return nodeText(clone);
+      }).filter(Boolean);
+      if (items.length) blocks.push({ type: 'ol', items });
+      el = el.nextElementSibling;
+      continue;
     }
     if (el.tagName === 'UL' || el.tagName === 'DL') {
-      for (const it of el.querySelectorAll('li, dd')) { const t = nodeText(it); if (t) lines.push(`• ${t}`); }
-      el = el.nextElementSibling; continue;
+      const items = Array.from(el.querySelectorAll('li, dd')).map(it => nodeText(it)).filter(Boolean);
+      if (items.length) blocks.push({ type: 'ul', items });
+      el = el.nextElementSibling;
+      continue;
+    }
+    // div 等容器中的文本
+    if (el.tagName === 'DIV') {
+      const t = nodeText(el);
+      if (t && t.length > 1) blocks.push({ type: 'para', text: t });
     }
     el = el.nextElementSibling;
   }
-  const result = [];
-  if (topNotes.length) { result.push(...topNotes); result.push(''); }
-  result.push(...lines);
-  return result.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
+
+  let htmlOut = `<div class="wk-wrap">`;
+  if (notes.length) {
+    htmlOut += notes.map(n => `<div class="wk-note">${escapeHtml(n)}</div>`).join('');
+  }
+  for (const b of blocks) {
+    if (b.type === 'head') htmlOut += `<div class="wk-head">${escapeHtml(b.text)}</div>`;
+    else if (b.type === 'term') htmlOut += `<div class="wk-term">${escapeHtml(b.text)}</div>`;
+    else if (b.type === 'para') htmlOut += `<div class="wk-para">${escapeHtml(b.text)}</div>`;
+    else if (b.type === 'ol') htmlOut += `<ol class="wk-defs">${b.items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ol>`;
+    else if (b.type === 'ul') htmlOut += `<ul class="wk-defs">${b.items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`;
+  }
+  htmlOut += `</div>`;
+  return blocks.length || notes.length ? htmlOut : '';
 }
 
 async function fetchWiktionary(word) {
@@ -1699,13 +1748,15 @@ async function fetchWiktionary(word) {
       } else throw e;
     }
     if (!html) throw new Error('无 HTML 内容');
-    const cleaned = extractJapaneseFromWiktionaryHtml(html);
-    if (!cleaned) throw new Error('日本語章节为空');
-    const result = { source: 'wiktionary-html', text: cleaned };
-    detailCache.set(key, result); return result;
+    const cleanedHtml = extractJapaneseWiktionaryHtml(html);
+    if (!cleanedHtml) throw new Error('日本語章节为空');
+    const result = { source: 'wiktionary-html', html: cleanedHtml };
+    detailCache.set(key, result);
+    return result;
   } catch (e) {
     const result = { source: 'none', error: e.message };
-    detailCache.set(key, result); return result;
+    detailCache.set(key, result);
+    return result;
   }
 }
 
@@ -1713,13 +1764,15 @@ async function loadWiktionaryInto(entry, box) {
   box.textContent = '加载中…'; box.className = 'detail-muted';
   try {
     const wk = await fetchWiktionary(entry.word);
-    if (wk.source === 'none') { box.textContent = 'Wiktionary 暂无此词条或加载失败' + (wk.error ? '：' + wk.error : ''); return; }
+    if (wk.source === 'none') {
+      box.textContent = 'Wiktionary 暂无此词条或加载失败' + (wk.error ? '：' + wk.error : '');
+      return;
+    }
     box.className = '';
-    box.innerHTML = `<div class="wk-text">${escapeHtml(wk.text)}</div>`;
+    box.innerHTML = wk.html;
   } catch (err) { box.textContent = 'Wiktionary 加载失败：' + err.message; }
 }
 
-/* ---------- AI ---------- */
 async function callAI(cacheKey, systemPrompt, userPrompt) {
   if (!settings.aiApiKey) throw new Error('请先在设置中填写 AI API Key');
   if (!settings.aiModel) throw new Error('请先在设置中填写 Model');
@@ -1757,7 +1810,6 @@ async function askAIUsage(entry) {
   return callAI(cacheKey, systemPrompt, userPrompt);
 }
 
-/* ============ 已背单词本 ============ */
 function getLearnedEntries() {
   const rows = [];
   for (const c of cards) {
@@ -1825,7 +1877,6 @@ function openWordbook() {
   document.getElementById('wordbookOverlay').classList.remove('hidden');
 }
 
-/* ============ 辞典管理弹窗 ============ */
 function renderDictManagerLists() {
   const onlineEl = document.getElementById('onlineMdxList');
   const localEl = document.getElementById('localMdxList');
@@ -1838,7 +1889,7 @@ function renderDictManagerLists() {
       <div class="mdx-list-item">
         <div class="mdx-list-main">
           <strong>${escapeHtml(d.name)}</strong>
-          <span class="mdx-sub">${escapeHtml(d.type.toUpperCase())} · ${escapeHtml(d.url)} · ${d.source === 'manifest' ? 'manifest 自动加载' : '手动添加'}</span>
+          <span class="mdx-sub">${escapeHtml(d.type.toUpperCase())} · ${escapeHtml(d.url)} · ${d.source === 'manifest' ? 'manifest 自动加载' : '手动添加'}${d.error ? ' · 错误: ' + escapeHtml(d.error) : ''}</span>
         </div>
         <div class="mdx-actions">
           <button data-toggle-online="${escapeHtml(d.id)}">${d.enabled ? '停用' : '启用'}</button>
@@ -1909,7 +1960,9 @@ async function handleLocalDictUpload(file) {
     const isJson = file.name.toLowerCase().endsWith('.json');
     if (isJson) {
       const text = new TextDecoder().decode(buffer);
-      const data = JSON.parse(text);
+      let data;
+      try { data = JSON.parse(text); }
+      catch { throw new Error('JSON 解析失败（确认不是把 TXT 直接改后缀）'); }
       await putLocalDictFile(db, { id, name: file.name, size: file.size, type: 'json', buffer });
       localDicts.set(id, { id, name: file.name, type: 'json', size: file.size, jsonMap: parseJsonDictData(data) });
     } else {
@@ -1926,7 +1979,6 @@ async function handleLocalDictUpload(file) {
   }
 }
 
-/* ============ 学习进度导出 / 导入 ============ */
 function exportProgressJson() {
   const payload = {
     app: 'vocab-html',
@@ -1984,7 +2036,6 @@ async function importProgressJson(file) {
   }
 }
 
-/* ============ 设置弹窗 ============ */
 function openSettings() {
   document.getElementById('setNewPerDay').value = settings.newPerDay || DEFAULT_NEW_PER_DAY;
   document.getElementById('setProvider').value = settings.aiProvider || 'openai';
@@ -2020,7 +2071,6 @@ document.getElementById('setProvider').onchange = (e) => {
   if (!modelInput.value || defaultModels.includes(modelInput.value)) modelInput.value = p.defaultModel;
 };
 
-/* ============ 诊断 ============ */
 function refreshDiag() {
   const lines = [];
   lines.push(`pool: ${pool ? pool.words.length + ' 词 (' + pool.path + ')' : '未加载'}`);
@@ -2046,7 +2096,6 @@ document.getElementById('resetProgress').onclick = async () => {
   } catch (err) { alert('重置失败：' + err.message); }
 };
 
-/* ============ 初始化 ============ */
 async function init() {
   try {
     settings = loadSettings();
@@ -2077,7 +2126,6 @@ async function init() {
   } catch (err) { console.error(err); showFatal('启动失败', (err && err.stack) || String(err)); }
 }
 
-/* ============ 事件绑定 ============ */
 document.getElementById('settingsBtn').onclick = openSettings;
 document.getElementById('settingsClose').onclick = closeSettings;
 document.getElementById('settingsCancel').onclick = closeSettings;
@@ -2103,17 +2151,17 @@ document.getElementById('copyManifestBtn').onclick = async () => {
   const sample = JSON.stringify({
     dictionaries: [
       {
-        id: 'shinmeikai',
-        name: '新明解国语辞典',
-        type: 'mdx',
-        url: 'dict/mdx/新明解.mdx',
+        id: 'moji',
+        name: 'Moji辞書',
+        type: 'json',
+        url: 'dict/mdx/moji.json',
         enabled: true
       }
     ]
   }, null, 2);
   try {
     await navigator.clipboard.writeText(sample);
-    alert('已复制 manifest.json 模板，请粘贴到仓库的 dict/mdx/manifest.json');
+    alert('已复制 manifest.json 模板');
   } catch {
     prompt('复制以下 JSON 到 dict/mdx/manifest.json：', sample);
   }
