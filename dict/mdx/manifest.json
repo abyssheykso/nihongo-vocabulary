@@ -5,7 +5,7 @@
       "name": "新明解国语辞典",
       "type": "mdx",
       "url": "dict/mdx/shinmeikai.mdx",
-      "enabled": true
+      "enabled": false
     },
    {
       "id": "MOJI",
