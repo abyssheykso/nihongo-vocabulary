@@ -521,9 +521,9 @@ let wbFilter = 'all';
 
 /* 辞典状态 */
 let mdxLibClass = null;
-const onlineDictDefs = [];       // { id, name, type, url, source:'manifest'|'manual', enabled, loaded, instance, jsonMap, error }
-const localDicts = new Map();    // id -> { id, name, type, size, instance, jsonMap }
-const dictQueryCache = new Map(); // `${dictId}:${word}` -> html
+const onlineDictDefs = [];
+const localDicts = new Map();
+const dictQueryCache = new Map();
 
 /* ============ 设置 / 缓存 ============ */
 function loadSettings() {
@@ -797,19 +797,23 @@ function deleteLocalDictFile(database, id) {
 /* ============ 辞典解析引擎（MDX + JSON） ============ */
 async function loadMdxLib() {
   if (mdxLibClass) return mdxLibClass;
+  // 换用 js-mdict 库
   const urls = [
-    'https://cdn.jsdelivr.net/npm/@karukan/mdict-js/+esm',
-    'https://esm.sh/@karukan/mdict-js',
+    'https://cdn.jsdelivr.net/npm/js-mdict/+esm',
+    'https://esm.sh/js-mdict',
   ];
   for (const u of urls) {
     try {
       const mod = await import(u);
-      const cls = mod.MDX || mod.Mdict || (mod.default && (mod.default.MDX || mod.default));
+      // js-mdict 的导出类名为 MDX
+      const cls = mod.MDX || (mod.default && mod.default.MDX);
       if (typeof cls === 'function') {
         mdxLibClass = cls;
         return cls;
       }
-    } catch (e) { console.warn('MDX 解析库加载失败:', u, e); }
+    } catch (e) {
+      console.warn('js-mdict 解析库加载失败:', u, e);
+    }
   }
   return null;
 }
@@ -817,10 +821,13 @@ async function loadMdxLib() {
 async function createMdxInstanceFromBuffer(buffer) {
   const cls = await loadMdxLib();
   if (!cls) throw new Error('MDX 解析库加载失败（请检查网络或 CDN）');
-  try { return new cls(buffer); }
-  catch (e1) {
-    try { return new cls(new Uint8Array(buffer)); }
-    catch (e2) {
+  try {
+    // js-mdict 可以直接用 ArrayBuffer 或 Uint8Array 初始化
+    return new cls(buffer);
+  } catch (e1) {
+    try {
+      return new cls(new Uint8Array(buffer));
+    } catch (e2) {
       if (typeof cls.create === 'function') return await cls.create(buffer);
       throw e2;
     }
@@ -936,7 +943,6 @@ async function ensureOnlineDictLoaded(def) {
 }
 
 async function loadOnlineManifest() {
-  // 清除旧的 manifest 项（保留 manual）
   for (let i = onlineDictDefs.length - 1; i >= 0; i--) {
     if (onlineDictDefs[i].source === 'manifest') onlineDictDefs.splice(i, 1);
   }
@@ -966,7 +972,6 @@ async function loadOnlineManifest() {
       console.warn('读取 manifest 失败:', path, e);
     }
   }
-  // 合并 localStorage 手动添加的在线辞典
   for (const item of loadManualOnlineDicts()) {
     registerOnlineDict({ ...item, source: 'manual' });
   }
@@ -1007,7 +1012,6 @@ async function queryAllDictsForWord(entry) {
   const candidates = [entry.word, entry.reading].filter(Boolean);
   const results = [];
 
-  // 在线辞典
   for (const def of onlineDictDefs) {
     if (!def.enabled) continue;
     await ensureOnlineDictLoaded(def);
@@ -1034,7 +1038,6 @@ async function queryAllDictsForWord(entry) {
     }
   }
 
-  // 本地辞典
   for (const [, dict] of localDicts) {
     for (const q of candidates) {
       const cacheKey = `local:${dict.id}:${q}`;
@@ -1414,7 +1417,7 @@ function renderDetailBase(entry) {
   return html;
 }
 
-/* ---------- 多源聚合（Tatoeba 正确接口 + Jisho/Massif 容错） ---------- */
+/* ---------- 多源聚合（Tatoeba 修复版） ---------- */
 function flattenTatoebaTranslations(translations) {
   const out = [];
   const walk = (v) => {
@@ -1434,10 +1437,11 @@ async function fetchTatoebaExamples(word) {
   if (exampleCache.has(key)) return exampleCache.get(key);
 
   const base = 'https://api.tatoeba.org/unstable/sentences';
-  const common = `lang=jpn&q=${encodeURIComponent(word)}&limit=4`;
+  const common = `lang=jpn&q=${encodeURIComponent(word)}&sort=relevance&limit=4`;
+  // 使用正确的 showtrans:lang 参数
   const urls = [
-    `${base}?${common}&trans=cmn`,
-    `${base}?${common}&trans=eng`,
+    `${base}?${common}&showtrans:lang=cmn`,
+    `${base}?${common}&showtrans:lang=eng`,
   ];
 
   const examples = [];
