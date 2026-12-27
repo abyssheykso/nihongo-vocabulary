@@ -167,7 +167,6 @@
   .wb-badge.mastered{background:#dcfce7;color:#166534}
   .wb-pager{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--muted)}
   .wb-pager button{padding:6px 12px}
-  /* AI Markdown 美化 */
   .ai-markdown h1,.ai-markdown h2,.ai-markdown h3{font-size:14px;margin:12px 0 6px;color:var(--accent)}
   .ai-markdown ul,.ai-markdown ol{margin:6px 0 10px;padding-left:18px;line-height:1.65}
   .ai-markdown li{margin-bottom:4px}
@@ -182,6 +181,11 @@
   .ai-markdown pre{
     background:#1e1e1e;color:#d4d4d4;padding:10px;border-radius:8px;
     overflow:auto;font-size:12px;
+  }
+  .online-status{
+    margin-top:10px;padding:8px 10px;border-radius:8px;
+    background:#fffbeb;border:1px solid #fde68a;color:#92400e;
+    font-size:12px;line-height:1.5;
   }
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
@@ -271,8 +275,8 @@
       <input id="setModel" placeholder="gpt-4o-mini">
     </div>
     <div class="field">
-      <label>CORS 代理（可选，第三方接口兜底）</label>
-      <input id="setCorsProxy" placeholder="https://api.allorigins.win/raw?url=">
+      <label>CORS 代理（填你的 Cloudflare Worker 地址，例如 https://xxx.workers.dev/?url=）</label>
+      <input id="setCorsProxy" placeholder="https://你的worker.workers.dev/?url=">
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button id="settingsCancel">取消</button>
@@ -445,7 +449,12 @@ function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...defaults };
-    return { ...defaults, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    // 自动忽略已下线的 allorigins 默认值
+    if (parsed.corsProxy && parsed.corsProxy.includes('allorigins.win')) {
+      parsed.corsProxy = '';
+    }
+    return { ...defaults, ...parsed };
   } catch { return { ...defaults }; }
 }
 function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
@@ -503,16 +512,38 @@ function toDate(v) {
   return new Date(v);
 }
 function proxify(url) {
-  const p = settings && settings.corsProxy;
+  const p = (settings && settings.corsProxy ? settings.corsProxy : '').trim();
   if (!p) return null;
   if (p.includes('{url}')) return p.replace('{url}', encodeURIComponent(url));
-  return p + encodeURIComponent(url);
+  if (p.includes('url=')) return p + encodeURIComponent(url);
+  return p.replace(/\/+$/, '') + '/?url=' + encodeURIComponent(url);
 }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function fetchWithTimeout(url, options = {}, ms = 8000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   return fetch(url, { ...options, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+async function fetchJsonSmart(url, options = {}, timeoutMs = 8000) {
+  let directErr = null;
+  try {
+    const res = await fetchWithTimeout(url, options, timeoutMs);
+    if (res.ok) return { data: await res.json(), viaProxy: false };
+    directErr = new Error('HTTP ' + res.status);
+  } catch (e) {
+    directErr = e;
+  }
+  const proxied = proxify(url);
+  if (proxied) {
+    try {
+      const res2 = await fetchWithTimeout(proxied, options, timeoutMs + 3000);
+      if (res2.ok) return { data: await res2.json(), viaProxy: true };
+      throw new Error('代理 HTTP ' + res2.status);
+    } catch (e2) {
+      throw new Error(`直连失败(${directErr.message})；代理失败(${e2.message})`);
+    }
+  }
+  throw new Error(`直连失败(${directErr.message})，且未配置 CORS 代理`);
 }
 function renderMarkdownSafe(md) {
   if (!md) return '';
@@ -522,7 +553,7 @@ function renderMarkdownSafe(md) {
   } catch { return escapeHtml(md); }
 }
 
-/* JMdict / Jisho 词性映射 */
+/* JMdict 词性映射 */
 const JM_POS_MAP = {
   'n': '名词', 'pn': '代词', 'adv': '副词', 'adj-na': '形容动词',
   'adj-i': 'い形容词', 'adj-ix': 'い形容词', 'v1': '一段动词', 'v1-s': '一段动词',
@@ -734,8 +765,8 @@ function renderBack(entry) {
   let html = `<div class="gloss">`;
   const zh = entry.glossZh || [];
   const en = entry.glossEn || [];
-  const list = zh.length ? zh : en;
-  if (list.length) html += `<ol>${list.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ol>`;
+  if (zh.length) html += `<ol>${zh.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ol>`;
+  else if (en.length) html += `<ol>${en.map(g => `<li>[英文] ${escapeHtml(g)}</li>`).join('')}</ol>`;
   else html += `<div style="color:var(--muted)">（暂无释义）</div>`;
   html += `</div>`;
   const posZh = mapJmPos(entry.pos);
@@ -964,105 +995,236 @@ function renderDetailBase(entry) {
   return html;
 }
 
-/* ---------- 联网中文释义与双语例句（wohi + Yori Dict，规避 400） ---------- */
+/* ---------- 联网中文释义与双语例句（代理兜底版） ---------- */
+function flattenTatoebaTranslations(translations) {
+  const out = [];
+  const walk = (v) => {
+    if (!v) return;
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (typeof v === 'object') {
+      if (v.text) out.push({ text: v.text, lang: String(v.lang || v.language || '').toLowerCase() });
+      else walk(v.translations);
+    }
+  };
+  walk(translations);
+  return out;
+}
+
 async function fetchWohiJa(word) {
   const key = 'wohi:' + word;
   if (exampleCache.has(key)) return exampleCache.get(key);
-  const url = `https://wohi.applicat.cloud/api/ja?word=${encodeURIComponent(word)}`;
+  const errors = [];
+
+  // GET 尝试
   try {
-    const res = await fetchWithTimeout(url, {}, 8000);
-    if (res.ok) {
-      const data = await res.json();
-      exampleCache.set(key, data);
-      return data;
-    }
-  } catch (e) { console.warn('wohi 请求失败', e); }
-  return null;
+    const url = `https://wohi.applicat.cloud/api/ja?word=${encodeURIComponent(word)}`;
+    const { data } = await fetchJsonSmart(url, { method: 'GET' }, 8000);
+    if (data) { exampleCache.set(key, { data, error: '' }); return { data, error: '' }; }
+  } catch (e) { errors.push('GET: ' + e.message); }
+
+  // POST 尝试
+  try {
+    const url = 'https://wohi.applicat.cloud/api/ja';
+    const { data } = await fetchJsonSmart(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ word, scope: 'words' }),
+    }, 8000);
+    if (data) { exampleCache.set(key, { data, error: '' }); return { data, error: '' }; }
+  } catch (e) { errors.push('POST: ' + e.message); }
+
+  const res = { data: null, error: errors.join(' | ') };
+  exampleCache.set(key, res);
+  return res;
 }
 
 async function fetchYoriDict(word) {
   const key = 'yori:' + word;
   if (exampleCache.has(key)) return exampleCache.get(key);
-  const url = `https://yori-dict-production.up.railway.app/v1/lookup?q=${encodeURIComponent(word)}&dictionary=ja&lang=zh-cn`;
   try {
-    const res = await fetchWithTimeout(url, {}, 8000);
-    if (res.ok) {
-      const data = await res.json();
-      exampleCache.set(key, data);
-      return data;
-    }
-  } catch (e) { console.warn('Yori Dict 请求失败', e); }
-  return null;
+    const url = `https://yori-dict-production.up.railway.app/v1/lookup?q=${encodeURIComponent(word)}&dictionary=ja&lang=zh-cn`;
+    const { data } = await fetchJsonSmart(url, { method: 'GET' }, 8000);
+    const res = { data: data || null, error: data ? '' : '返回空数据' };
+    exampleCache.set(key, res);
+    return res;
+  } catch (e) {
+    const res = { data: null, error: e.message };
+    exampleCache.set(key, res);
+    return res;
+  }
+}
+
+async function fetchTatoebaExamples(word) {
+  const key = 'tatoeba:' + word;
+  if (exampleCache.has(key)) return exampleCache.get(key);
+
+  // 分别请求 eng 和 cmn，避免逗号参数导致 HTTP 400
+  const urls = [
+    `https://api.tatoeba.org/unstable/sentences?lang=jpn&q=${encodeURIComponent(word)}&trans=eng&limit=5`,
+    `https://api.tatoeba.org/unstable/sentences?lang=jpn&q=${encodeURIComponent(word)}&trans=cmn&limit=5`,
+  ];
+  const examples = [];
+  const errors = [];
+
+  for (const url of urls) {
+    try {
+      const { data } = await fetchJsonSmart(url, { method: 'GET' }, 8000);
+      const results = data.data || data.results || [];
+      for (const r of results) {
+        const ja = r.text || (r.sentence && r.sentence.text) || '';
+        if (!ja) continue;
+        const trans = flattenTatoebaTranslations(r.translations || (r.sentence && r.sentence.translations));
+        let zh = '', en = '';
+        for (const t of trans) {
+          if (!zh && (t.lang.startsWith('cmn') || t.lang.startsWith('zho') || t.lang.startsWith('zh'))) zh = t.text;
+          if (!en && t.lang.startsWith('eng')) en = t.text;
+        }
+        // 若当前请求是 cmn 但没拿到 zh，也把第一个翻译当 zh 尝试
+        if (!zh && url.includes('trans=cmn') && trans[0] && !trans[0].lang.startsWith('eng')) zh = trans[0].text;
+        if (!en && url.includes('trans=eng') && trans[0] && trans[0].lang.startsWith('eng')) en = trans[0].text;
+        if (!examples.find(x => x.ja === ja)) examples.push({ ja, zh, en });
+        if (examples.length >= 5) break;
+      }
+    } catch (e) { errors.push(e.message); }
+  }
+  const res = { examples, error: examples.length ? '' : errors.join(' | ') };
+  exampleCache.set(key, res);
+  return res;
 }
 
 async function loadOnlineDetailInto(entry, box) {
   box.textContent = '正在联网获取中文释义与双语例句…';
   box.className = 'detail-muted';
 
-  const [wohiRes, yoriRes] = await Promise.allSettled([
+  const [wohiRes, yoriRes, tatoebaRes] = await Promise.all([
     fetchWohiJa(entry.word),
     fetchYoriDict(entry.word),
+    fetchTatoebaExamples(entry.word),
   ]);
 
-  const wohi = wohiRes.status === 'fulfilled' ? wohiRes.value : null;
-  const yori = yoriRes.status === 'fulfilled' ? yoriRes.value : null;
+  const onlineBlocks = [];
+  const examples = [];
 
-  const blocks = [];
+  // 1) wohi
+  const wohiData = wohiRes && wohiRes.data;
+  if (wohiData) {
+    const entries = Array.isArray(wohiData.entries) ? wohiData.entries :
+                    (Array.isArray(wohiData.data) ? wohiData.data : []);
+    for (const ent of entries) {
+      const meanings = ent.meanings || ent.senses || [];
+      for (const m of meanings) {
+        const zh = m.zh || m.zh_cn || m.meaning_zh || m.cn || '';
+        const en = m.en || m.meaning_en || '';
+        const posRaw = m.pos || ent.pos || '';
+        const posList = Array.isArray(posRaw) ? posRaw : String(posRaw).split(/[\/,;]+/).filter(Boolean);
+        const pos = posList.map(p => JM_POS_MAP[p] || p).join(' / ') || mapJmPos(entry.pos).join(' / ') || '释义';
+        if (zh || en) {
+          onlineBlocks.push({ pos, zh: zh || '', en: zh ? en : en, examples: [] });
+        }
+      }
+      const exList = ent.examples || [];
+      for (const ex of exList) {
+        const ja = ex.ja || ex.jp || ex.sentence || '';
+        const zh = ex.zh || ex.zh_cn || ex.cn || '';
+        const en = ex.en || '';
+        if (ja) examples.push({ ja, zh, en });
+        if (examples.length >= 6) break;
+      }
+    }
+  }
 
-  // 1) 从 Yori Dict 拉取中文释义
-  if (yori && Array.isArray(yori.senses)) {
-    for (const s of yori.senses) {
+  // 2) yori
+  const yoriData = yoriRes && yoriRes.data;
+  if (yoriData && Array.isArray(yoriData.senses)) {
+    for (const s of yoriData.senses) {
       const posList = (s.parts_of_speech || []).map(p => JM_POS_MAP[p] || p);
-      const zhDefs = s.definitions_zh || s.definitions || [];
-      if (!zhDefs.length) continue;
-      blocks.push({
-        pos: posList.join(' / ') || '释义',
-        zh: zhDefs.join('；'),
+      let zhDefs = s.definitions_zh || s.definitions_zh_cn || [];
+      if (!zhDefs.length && Array.isArray(s.definitions)) {
+        // 如果有 language 标识或都是中文，则用
+        zhDefs = s.definitions.filter(x => typeof x === 'string' && /[\u4e00-\u9fff]/.test(x));
+      }
+      if (zhDefs.length) {
+        onlineBlocks.push({
+          pos: posList.join(' / ') || mapJmPos(entry.pos).join(' / ') || '释义',
+          zh: zhDefs.join('；'),
+          en: '',
+          examples: [],
+        });
+      }
+    }
+  }
+
+  // 3) Tatoeba 例句
+  if (tatoebaRes && Array.isArray(tatoebaRes.examples)) {
+    for (const ex of tatoebaRes.examples) {
+      if (!examples.find(x => x.ja === ex.ja)) examples.push(ex);
+      if (examples.length >= 8) break;
+    }
+  }
+
+  // 如果在线中文释义全空，回退本地中文释义
+  const hasOnlineZh = onlineBlocks.some(b => b.zh);
+  if (!hasOnlineZh) {
+    const localZh = (entry.glossZh || []).join('；');
+    if (localZh) {
+      onlineBlocks.unshift({
+        pos: mapJmPos(entry.pos).join(' / ') || '释义',
+        zh: localZh,
+        en: '',
         examples: [],
+        local: true,
+      });
+    } else if (entry.glossEn && entry.glossEn.length) {
+      onlineBlocks.unshift({
+        pos: mapJmPos(entry.pos).join(' / ') || '释义',
+        zh: '',
+        en: entry.glossEn.join('；'),
+        examples: [],
+        local: true,
       });
     }
   }
 
-  // 2) 从 wohi 拉取双语例句
-  const examples = [];
-  if (wohi && Array.isArray(wohi.entries)) {
-    for (const ent of wohi.entries) {
-      for (const ex of (ent.examples || [])) {
-        if (ex.ja) examples.push({ ja: ex.ja, zh: ex.zh || '' });
-        if (examples.length >= 5) break;
-      }
-      if (examples.length >= 5) break;
-    }
-  }
-
-  // 3) 若联网中文全失败，回退到本地中文释义
-  if (!blocks.length) {
-    blocks.push({
-      pos: mapJmPos(entry.pos).join(' / ') || '释义',
-      zh: (entry.glossZh || []).join('；') || (entry.glossEn || []).join('；') || '暂无释义',
-      examples: [],
+  // 将例句挂到第一个块
+  if (examples.length && onlineBlocks.length) {
+    onlineBlocks[0].examples = examples;
+  } else if (examples.length && !onlineBlocks.length) {
+    onlineBlocks.push({
+      pos: mapJmPos(entry.pos).join(' / ') || '例句',
+      zh: '',
+      en: '',
+      examples,
     });
   }
 
-  if (examples.length) blocks[0].examples = examples;
-
   let html = '';
-  for (const b of blocks) {
+  for (const b of onlineBlocks) {
     html += `<div class="meaning-block">`;
-    if (b.pos) html += `<span class="meaning-pos">${escapeHtml(b.pos)}</span>`;
-    html += `<div class="meaning-zh">${escapeHtml(b.zh)}</div>`;
-    if (b.examples.length) {
+    if (b.pos) html += `<span class="meaning-pos">${escapeHtml(b.pos)}${b.local ? ' · 本地' : ''}</span>`;
+    if (b.zh) html += `<div class="meaning-zh">${escapeHtml(b.zh)}</div>`;
+    if (!b.zh && b.en) html += `<div class="detail-muted">[英文] ${escapeHtml(b.en)}</div>`;
+    if (b.zh && b.en && b.en !== b.zh) html += `<div class="detail-muted" style="margin-top:4px">[英文] ${escapeHtml(b.en)}</div>`;
+    if (b.examples && b.examples.length) {
       html += `<div class="meaning-examples">`;
       for (const ex of b.examples) {
-        html += `<div class="meaning-example"><div>${escapeHtml(ex.ja)}</div>${ex.zh ? `<div class="sub">${escapeHtml(ex.zh)}</div>` : ''}</div>`;
+        const sub = ex.zh ? ex.zh : (ex.en ? '[英文] ' + ex.en : '');
+        html += `<div class="meaning-example">
+          <div>${escapeHtml(ex.ja)}</div>
+          ${sub ? `<div class="sub">${escapeHtml(sub)}</div>` : ''}
+        </div>`;
       }
       html += `</div>`;
     }
     html += `</div>`;
   }
 
-  if (!examples.length && !yori) {
-    html += `<div class="detail-muted" style="margin-top:8px">联网接口暂未返回内容，已展示本地中文释义。可在设置填写 CORS 代理或使用下方 AI 解析。</div>`;
+  // 状态诊断信息
+  const statusLines = [];
+  if (!wohiData) statusLines.push(`wohi: ${wohiRes.error || '无数据'}`);
+  if (!yoriData) statusLines.push(`Yori Dict: ${yoriRes.error || '无数据'}`);
+  if (!tatoebaRes.examples.length) statusLines.push(`Tatoeba: ${tatoebaRes.error || '无例句'}`);
+  if (statusLines.length) {
+    html += `<div class="online-status">联网部分未完全成功，已用本地中文释义兜底。状态：<br>${statusLines.map(escapeHtml).join('<br>')}<br>请确认设置中的 CORS 代理是有效的 Cloudflare Worker 地址。</div>`;
   }
 
   box.className = '';
@@ -1133,11 +1295,25 @@ async function fetchWiktionary(word) {
   if (detailCache.has(key)) return detailCache.get(key);
   const apiUrl = `https://ja.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(word)}&prop=text&format=json&origin=*&redirects=1`;
   try {
-    const res = await fetchWithTimeout(apiUrl, {}, 8000);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (data.error) throw new Error(data.error.info || data.error.code || 'API 错误');
-    const html = data.parse && data.parse.text && data.parse.text['*'];
+    let html = '';
+    try {
+      const res = await fetchWithTimeout(apiUrl, {}, 8000);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.info || data.error.code || 'API 错误');
+        html = data.parse && data.parse.text && data.parse.text['*'];
+      }
+    } catch (e) {
+      // 代理兜底
+      const proxied = proxify(apiUrl);
+      if (proxied) {
+        const res2 = await fetchWithTimeout(proxied, {}, 10000);
+        if (!res2.ok) throw new Error('代理 HTTP ' + res2.status);
+        const data2 = await res2.json();
+        if (data2.error) throw new Error(data2.error.info || 'API 错误');
+        html = data2.parse && data2.parse.text && data2.parse.text['*'];
+      } else throw e;
+    }
     if (!html) throw new Error('无 HTML 内容');
     const cleaned = extractJapaneseFromWiktionaryHtml(html);
     if (!cleaned) throw new Error('日本語章节为空');
@@ -1309,6 +1485,7 @@ function refreshDiag() {
   lines.push(`session: ${session.length} 张`);
   lines.push(`current: ${current ? current.entry.word : '(空)'}`);
   lines.push(`scheduler: ${schedulerMode}`);
+  lines.push(`corsProxy: ${settings && settings.corsProxy ? settings.corsProxy : '(未设置)'}`);
   if (meta) lines.push(`meta: newPerDay=${meta.newPerDay}, newDoneToday=${meta.newDoneToday}, lastNewDate=${meta.lastNewDate}`);
   document.getElementById('diagBox').textContent = lines.join('\n');
 }
