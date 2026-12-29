@@ -18,12 +18,26 @@
     display:flex;flex-direction:column;align-items:center;
   }
   header{
-    width:100%;max-width:720px;padding:12px 16px;
+    width:100%;max-width:720px;padding:12px 16px 8px;
     display:flex;justify-content:space-between;align-items:center;
     font-size:13px;color:var(--muted);gap:12px;
   }
-  header .stats{display:flex;gap:14px}
   .header-right{display:flex;gap:8px;align-items:center}
+  .stats{font-size:12px;color:var(--muted)}
+  .progress-wrap{
+    width:100%;max-width:720px;padding:0 16px 10px;
+  }
+  .progress-track{
+    width:100%;height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden;
+  }
+  .progress-fill{
+    height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#0ea5e9);
+    transition:width .25s ease;
+  }
+  .progress-meta{
+    margin-top:4px;font-size:11px;color:var(--muted);
+    display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  }
   main{
     width:100%;max-width:720px;padding:0 16px 24px;flex:1;
     display:flex;flex-direction:column;gap:12px;
@@ -32,7 +46,7 @@
     background:var(--card);border:1px solid var(--line);border-radius:16px;
     padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.04);position:relative;
   }
-  .word{font-size:44px;font-weight:600;letter-spacing:.02em;padding-right:64px}
+  .word{font-size:44px;font-weight:600;letter-spacing:.02em;padding-right:72px}
   .reading{font-size:18px;color:var(--muted);margin-top:4px}
   .pitch{
     font-size:15px;color:var(--muted);margin-top:8px;
@@ -73,6 +87,16 @@
     position:absolute;top:12px;right:12px;z-index:2;
     font-size:12px;padding:4px 10px;border-radius:999px;color:var(--muted);
   }
+  .speak-btn{
+    border:none;background:transparent;padding:2px 6px;border-radius:6px;
+    font-size:14px;cursor:pointer;color:var(--muted);
+  }
+  .speak-btn:hover{background:#e5e7eb;color:var(--ink)}
+  .known-btn{
+    margin-top:10px;width:100%;font-size:13px;padding:8px 12px;
+    color:var(--muted);background:#f9fafb;
+  }
+  .known-btn:hover{background:#f3f4f6;color:var(--ink)}
   .hidden{display:none !important}
   .drawer-overlay{
     position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100;
@@ -140,6 +164,8 @@
     width:100%;padding:8px 10px;border:1px solid var(--line);
     border-radius:8px;font:inherit;background:#fff;
   }
+  .check-row{display:flex;align-items:center;gap:8px;font-size:13px;color:#374151;margin:6px 0}
+  .check-row input{width:auto}
   .diag{
     font-size:12px;color:#374151;line-height:1.6;
     background:#f9fafb;border:1px solid var(--line);border-radius:8px;
@@ -197,6 +223,68 @@
   .mdx-actions{display:flex;gap:6px;flex-shrink:0}
   .mdx-actions button{padding:4px 8px;font-size:12px}
 
+  /* ===== 新增：挖空 / 自测 / 同音词 / 音调小练习 ===== */
+  .cloze-box{
+    margin-top:14px;padding:10px 12px;border-radius:10px;
+    background:#f9fafb;border:1px dashed #cbd5e1;
+    font-size:15px;line-height:1.8;color:#1f2937;
+  }
+  .cloze-box .tag{
+    display:inline-block;font-size:10px;color:var(--muted);
+    background:#e5e7eb;border-radius:4px;padding:1px 5px;margin-right:6px;
+    vertical-align:middle;
+  }
+  .cloze-blank{
+    display:inline-block;min-width:52px;text-align:center;
+    border-bottom:2px solid var(--accent);color:var(--accent);
+    font-weight:700;margin:0 2px;
+  }
+  .cloze-hit{
+    background:#fef08a;color:#713f12;font-weight:700;
+    padding:0 3px;border-radius:4px;
+  }
+  .cloze-sub{
+    margin-top:4px;font-size:12px;color:var(--muted);
+  }
+  .homophone-hint{
+    margin-top:12px;padding:8px 10px;border-radius:8px;
+    background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;
+    font-size:12px;line-height:1.6;
+  }
+  .homophone-chip{
+    display:inline-block;margin:2px 4px 2px 0;padding:1px 6px;
+    border-radius:6px;background:#fff;border:1px solid #bfdbfe;
+    font-size:12px;color:#1e3a8a;
+  }
+  .spell-box{
+    margin-top:16px;padding:12px;border-radius:10px;
+    background:#f9fafb;border:1px solid var(--line);
+  }
+  .spell-box label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .spell-row{display:flex;gap:8px}
+  .spell-row input{
+    flex:1;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;
+    font-size:16px;outline:none;
+  }
+  .spell-row input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+  .spell-feedback{margin-top:8px;font-size:13px;font-weight:500}
+  .spell-feedback.ok{color:#15803d}
+  .spell-feedback.bad{color:#b91c1c}
+  .card-extra-row{
+    margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  }
+  .card-extra-row button{font-size:13px;padding:7px 12px}
+  .pitch-quiz{
+    margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);
+    display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted);
+  }
+  .pitch-quiz button{
+    padding:2px 8px;font-size:12px;border-radius:6px;
+  }
+  .pitch-quiz button.picked-ok{background:#dcfce7;border-color:#86efac;color:#166534}
+  .pitch-quiz button.picked-bad{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+  .pitch-quiz-msg{font-size:12px;margin-left:4px}
+
   /* ===== MDX / 欧陆辞典内容紧凑美化 ===== */
   .mdx-content{
     font-size:13px !important;
@@ -233,12 +321,8 @@
   .mdx-content p + p{
     margin-top:3px !important;
   }
-  .mdx-content br{
-    display:inline;
-  }
-  .mdx-content br + br{
-    display:none;
-  }
+  .mdx-content br{display:inline}
+  .mdx-content br + br{display:none}
   .mdx-content ul,.mdx-content ol{
     margin:3px 0 5px 0 !important;
     padding-left:16px !important;
@@ -247,16 +331,10 @@
     margin:0 0 2px 0 !important;
     padding:0 !important;
   }
-  .mdx-content li:last-child{
-    margin-bottom:0 !important;
-  }
+  .mdx-content li:last-child{margin-bottom:0 !important}
   .mdx-content li br:first-child,
-  .mdx-content li br:last-child{
-    display:none;
-  }
-  .mdx-content img,.mdx-content svg{
-    display:none !important; /* 欧路相对路径图片在网页中会裂开，直接隐藏/删除 */
-  }
+  .mdx-content li br:last-child{display:none}
+  .mdx-content img,.mdx-content svg{display:none !important}
   .mdx-content table{
     width:auto !important;
     max-width:100% !important;
@@ -325,7 +403,6 @@
     color:#1e3a8a;
     font-weight:600;
   }
-  .wk-table tr:first-child th{font-weight:700}
   .wk-extra{
     margin-top:6px;padding:6px 8px;border-radius:6px;
     background:#f3f4f6;font-size:12px;color:var(--muted);
@@ -334,6 +411,8 @@
   @media(max-width:480px){
     .word{font-size:36px}.card{padding:18px}
     .drawer{padding:16px}
+    .actions{gap:6px}
+    .rate-btn{padding:8px 4px}
   }
 </style>
 </head>
@@ -347,6 +426,15 @@
     <button class="icon-btn" id="settingsBtn" title="设置与进度同步">⚙</button>
   </div>
 </header>
+
+<div class="progress-wrap">
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-meta">
+    <span id="progressMetaLeft">今日进度 —</span>
+    <span id="progressMetaRight">待复习 —</span>
+  </div>
+</div>
+
 <main id="main">
   <div class="empty">加载中…</div>
 </main>
@@ -442,6 +530,27 @@
       <label>每日新词数量</label>
       <input id="setNewPerDay" type="number" min="1" max="100" value="10">
     </div>
+
+    <div class="field">
+      <label>复习练习模式</label>
+      <label class="check-row">
+        <input type="checkbox" id="setClozeMode" checked>
+        开启例句挖空（Cloze）提示
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="setSpellTest">
+        开启拼写/读音自测（正面隐藏答案，输入后揭晓）
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="setHomophones" checked>
+        显示同音词 / 易混词提示
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="setSpeechEnabled" checked>
+        启用 Web Speech 发音朗读
+      </label>
+    </div>
+
     <div class="field">
       <label>AI 提供商</label>
       <select id="setProvider">
@@ -524,7 +633,8 @@ const DEFAULT_NEW_PER_DAY = 10;
 const MAX_REVIEW_PER_SESSION = 200;
 const POOL_CANDIDATES = ['dict/pool.json', './dict/pool.json', '/dict/pool.json', 'pool.json'];
 const MANIFEST_CANDIDATES = ['dict/mdx/manifest.json', './dict/mdx/manifest.json'];
-const SETTINGS_KEY = 'vocab_settings_v4';
+const SETTINGS_KEY = 'vocab_settings_v5';
+const LEGACY_SETTINGS_KEY = 'vocab_settings_v4';
 const AI_CACHE_KEY = 'vocab_ai_cache_v1';
 const ONLINE_DICTS_KEY = 'vocab_online_dicts_v1';
 
@@ -622,6 +732,7 @@ const API_PROVIDERS = {
 };
 
 let pool = null;
+let readingMap = new Map(); // reading -> [entries]
 let db = null;
 let cards = [];
 let cardMap = new Map();
@@ -638,6 +749,7 @@ let createEmptyCardFn = null;
 const detailCache = new Map();
 const exampleCache = new Map();
 const wikiCache = new Map();
+const clozeCache = new Map();
 
 let wbPage = 1;
 const WB_PAGE_SIZE = 20;
@@ -649,9 +761,52 @@ const onlineDictDefs = [];
 const localDicts = new Map();
 const dictQueryCache = new Map();
 
+/* ============ Web Speech ============ */
+let jaVoice = null;
+function initSpeechVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const pick = () => {
+    const voices = window.speechSynthesis.getVoices() || [];
+    jaVoice = voices.find(v => /^ja[-_]?JP/i.test(v.lang)) ||
+              voices.find(v => /^ja[-_]?/i.test(v.lang)) ||
+              null;
+  };
+  pick();
+  if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+    window.speechSynthesis.onvoiceschanged = pick;
+  }
+}
+function speakJapanese(text, rate = 0.95) {
+  if (!settings || !settings.speechEnabled) return;
+  if (!('speechSynthesis' in window)) return;
+  const content = String(text || '').trim();
+  if (!content) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(content);
+    utter.lang = 'ja-JP';
+    utter.rate = rate;
+    if (!jaVoice) {
+      const voices = window.speechSynthesis.getVoices() || [];
+      jaVoice = voices.find(v => /^ja[-_]?JP/i.test(v.lang)) ||
+                voices.find(v => /^ja[-_]?/i.test(v.lang)) ||
+                null;
+    }
+    if (jaVoice) utter.voice = jaVoice;
+    window.speechSynthesis.speak(utter);
+  } catch (e) {
+    console.warn('speech failed', e);
+  }
+}
+
+/* ============ 设置 / 缓存 ============ */
 function loadSettings() {
   const defaults = {
     newPerDay: DEFAULT_NEW_PER_DAY,
+    clozeMode: true,
+    spellTestMode: false,
+    homophones: true,
+    speechEnabled: true,
     aiProvider: 'openai',
     aiBaseURL: API_PROVIDERS.openai.defaultBaseURL,
     aiApiKey: '',
@@ -659,7 +814,7 @@ function loadSettings() {
     corsProxy: '',
   };
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
+    const raw = localStorage.getItem(SETTINGS_KEY) || localStorage.getItem(LEGACY_SETTINGS_KEY);
     if (!raw) return { ...defaults };
     const parsed = JSON.parse(raw);
     if (parsed.corsProxy && parsed.corsProxy.includes('allorigins.win')) parsed.corsProxy = '';
@@ -683,6 +838,7 @@ function saveManualOnlineDicts(list) {
   localStorage.setItem(ONLINE_DICTS_KEY, JSON.stringify(list));
 }
 
+/* ============ 工具 ============ */
 const SMALL_KANA = new Set([...'ゃゅょぁぃぅぇぉゎャュョァィゥェォ']);
 function toMorae(reading) {
   const out = [];
@@ -762,6 +918,14 @@ function renderMarkdownSafe(md) {
     return raw.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/ on\w+="[^"]*"/gi, '');
   } catch { return escapeHtml(md); }
 }
+function kataToHira(s) {
+  return String(s || '').replace(/[\u30a1-\u30f6]/g, ch =>
+    String.fromCharCode(ch.charCodeAt(0) - 0x60)
+  );
+}
+function normalizeSpell(s) {
+  return String(s || '').normalize('NFKC').trim().replace(/\s+/g, '');
+}
 
 const JM_POS_MAP = {
   'n': '名词', 'pn': '代词', 'adv': '副词', 'adj-na': '形容动词',
@@ -779,6 +943,7 @@ function mapJmPos(posList) {
   return [...out];
 }
 
+/* ============ TS-FSRS ============ */
 async function loadScheduler() {
   const urls = [
     'https://cdn.jsdelivr.net/npm/ts-fsrs@5/+esm',
@@ -823,6 +988,7 @@ function createFallbackScheduler() {
   };
 }
 
+/* ============ IndexedDB ============ */
 function openDB() {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) { reject(new Error('当前浏览器不支持 IndexedDB')); return; }
@@ -914,6 +1080,7 @@ function deleteLocalDictFile(database, id) {
   });
 }
 
+/* ============ 辞典引擎 ============ */
 async function loadMdxLib() {
   if (mdxLibClass) return mdxLibClass;
   const urls = [
@@ -994,42 +1161,26 @@ function normalizeDictResult(res) {
   return String(res);
 }
 
-/* ---------- 欧陆辞典 HTML 清洗：去裂图、去大字号、去多余空行 ---------- */
 function sanitizeDictHtml(html) {
   if (!html) return '';
   const raw = String(html);
   if (!/<\/?[a-z][\s\S]*>/i.test(raw)) {
     return `<div>${escapeHtml(raw.replace(/\r/g, '').replace(/\n{2,}/g, '\n').replace(/\n/g, '<br>'))}</div>`;
   }
-
   const doc = new DOMParser().parseFromString(raw, 'text/html');
-
-  // 1) 删除危险/无用/裂图标签
   doc.querySelectorAll('script, style, iframe, object, embed, link, audio, video, canvas, noscript, svg, img').forEach(el => el.remove());
-
-  // 2) 清理属性与隐藏节点
   doc.querySelectorAll('*').forEach(el => {
     const style = (el.getAttribute('style') || '').toLowerCase();
     if (style.includes('display:none') || style.includes('display: none') ||
         style.includes('visibility:hidden') || style.includes('visibility: hidden')) {
-      el.remove();
-      return;
+      el.remove(); return;
     }
     [...el.attributes].forEach(attr => {
       const name = attr.name.toLowerCase();
       const val = attr.value || '';
-      if (/^on/i.test(name) ||
-          name === 'style' ||
-          name === 'class' ||
-          name === 'id' ||
-          name === 'width' ||
-          name === 'height' ||
-          name === 'size' ||
-          name === 'color' ||
-          name === 'face' ||
-          name === 'bgcolor' ||
-          name === 'align' ||
-          /javascript:/i.test(val)) {
+      if (/^on/i.test(name) || name === 'style' || name === 'class' || name === 'id' ||
+          name === 'width' || name === 'height' || name === 'size' || name === 'color' ||
+          name === 'face' || name === 'bgcolor' || name === 'align' || /javascript:/i.test(val)) {
         el.removeAttribute(attr.name);
       }
       if (name === 'href' && /^(entry|bword|sound):\/\//i.test(val)) {
@@ -1037,16 +1188,10 @@ function sanitizeDictHtml(html) {
       }
     });
   });
-
-  // 3) 空元素清理
   doc.querySelectorAll('p, div, span, li, ul, ol').forEach(el => {
     const txt = (el.textContent || '').replace(/\u00a0/g, ' ').trim();
-    if (!txt && !el.querySelector('table, hr, br')) {
-      el.remove();
-    }
+    if (!txt && !el.querySelector('table, hr, br')) el.remove();
   });
-
-  // 4) 清理只含空白/&nbsp; 的文本节点，并折叠连续 <br>
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
   const toRemove = [];
   while (walker.nextNode()) {
@@ -1056,10 +1201,7 @@ function sanitizeDictHtml(html) {
       if (!p || p.tagName !== 'PRE') toRemove.push(node);
     }
   }
-  toRemove.forEach(n => {
-    if (n.parentNode) n.parentNode.removeChild(n);
-  });
-
+  toRemove.forEach(n => { if (n.parentNode) n.parentNode.removeChild(n); });
   const collapseBr = (node) => {
     for (let i = node.children.length - 1; i >= 0; i--) {
       const child = node.children[i];
@@ -1067,14 +1209,10 @@ function sanitizeDictHtml(html) {
         let next = child.nextSibling;
         while (next && next.nodeType === 3 && !next.textContent.trim()) next = next.nextSibling;
         if (next && next.nodeName === 'BR') child.remove();
-      } else {
-        collapseBr(child);
-      }
+      } else collapseBr(child);
     }
   };
   collapseBr(doc.body);
-
-  // 去掉首尾 br
   while (doc.body.firstChild &&
          (doc.body.firstChild.nodeName === 'BR' ||
           (doc.body.firstChild.nodeType === 3 && !doc.body.firstChild.textContent.trim()))) {
@@ -1085,7 +1223,6 @@ function sanitizeDictHtml(html) {
           (doc.body.lastChild.nodeType === 3 && !doc.body.lastChild.textContent.trim()))) {
     doc.body.removeChild(doc.body.lastChild);
   }
-
   return doc.body.innerHTML
     .replace(/\u00a0/g, ' ')
     .replace(/[ \t]{2,}/g, ' ')
@@ -1169,9 +1306,7 @@ async function loadOnlineManifest() {
         manifestFound = true;
       }
       break;
-    } catch (e) {
-      console.warn('读取 manifest 失败:', path, e);
-    }
+    } catch (e) { console.warn('读取 manifest 失败:', path, e); }
   }
   for (const item of loadManualOnlineDicts()) {
     registerOnlineDict({ ...item, source: 'manual' });
@@ -1201,9 +1336,7 @@ async function initLocalDicts() {
           id: rec.id, name: rec.name, type: 'mdx', size: rec.size, instance: inst,
         });
       }
-    } catch (e) {
-      console.warn('恢复本地辞典失败:', rec.name, e);
-    }
+    } catch (e) { console.warn('恢复本地辞典失败:', rec.name, e); }
   }
 }
 
@@ -1219,25 +1352,17 @@ async function queryAllDictsForWord(entry) {
       errors.push({ name: def.name, error: def.error });
       continue;
     }
-
     for (const q of candidates) {
       const cacheKey = `${def.id}:${q}`;
       let html = dictQueryCache.get(cacheKey) || '';
       if (!html) {
         try {
-          if (def.type === 'json' && def.jsonMap) {
-            html = def.jsonMap.get(q) || '';
-          } else if (def.instance) {
-            const res = await queryDictInstance(def.instance, q);
-            html = normalizeDictResult(res);
-          }
+          if (def.type === 'json' && def.jsonMap) html = def.jsonMap.get(q) || '';
+          else if (def.instance) html = normalizeDictResult(await queryDictInstance(def.instance, q));
           if (html) dictQueryCache.set(cacheKey, html);
         } catch (e) { console.warn('查询在线辞典失败:', def.name, e); }
       }
-      if (html) {
-        results.push({ dictName: def.name, sourceTag: 'GitHub', html });
-        break;
-      }
+      if (html) { results.push({ dictName: def.name, sourceTag: 'GitHub', html }); break; }
     }
   }
 
@@ -1247,22 +1372,14 @@ async function queryAllDictsForWord(entry) {
       let html = dictQueryCache.get(cacheKey) || '';
       if (!html) {
         try {
-          if (dict.type === 'json' && dict.jsonMap) {
-            html = dict.jsonMap.get(q) || '';
-          } else if (dict.instance) {
-            const res = await queryDictInstance(dict.instance, q);
-            html = normalizeDictResult(res);
-          }
+          if (dict.type === 'json' && dict.jsonMap) html = dict.jsonMap.get(q) || '';
+          else if (dict.instance) html = normalizeDictResult(await queryDictInstance(dict.instance, q));
           if (html) dictQueryCache.set(cacheKey, html);
         } catch (e) { console.warn('查询本地辞典失败:', dict.name, e); }
       }
-      if (html) {
-        results.push({ dictName: dict.name, sourceTag: '本地', html });
-        break;
-      }
+      if (html) { results.push({ dictName: dict.name, sourceTag: '本地', html }); break; }
     }
   }
-
   return { results, errors };
 }
 
@@ -1287,15 +1404,14 @@ async function renderDictSectionInto(entry, box) {
     if (errors.length) {
       html += `<div class="online-status">辞典加载失败：<br>${errors.map(e => `${escapeHtml(e.name)}：${escapeHtml(e.error)}`).join('<br>')}</div>`;
     }
-    if (!html) {
-      html = `<div class="detail-muted">已启用辞典中未找到「${escapeHtml(entry.word)}」对应词条。</div>`;
-    }
+    if (!html) html = `<div class="detail-muted">已启用辞典中未找到「${escapeHtml(entry.word)}」对应词条。</div>`;
     box.innerHTML = html;
   } catch (e) {
     box.innerHTML = `<div class="detail-muted">扩展辞典查询失败：${escapeHtml(e.message || e)}</div>`;
   }
 }
 
+/* ============ 加载 pool + 同音词索引 ============ */
 async function loadPool() {
   const errors = [];
   for (const path of POOL_CANDIDATES) {
@@ -1305,23 +1421,56 @@ async function loadPool() {
       const data = await res.json();
       if (!data || !Array.isArray(data.words)) { errors.push(`${path} → 缺少 words 数组`); continue; }
       const byId = new Map();
-      for (const w of data.words) byId.set(String(w.id), w);
+      readingMap = new Map();
+      for (const w of data.words) {
+        byId.set(String(w.id), w);
+        const rk = normalizeSpell(w.reading || w.word || '');
+        if (rk) {
+          if (!readingMap.has(rk)) readingMap.set(rk, []);
+          readingMap.get(rk).push(w);
+        }
+      }
       return { words: data.words, byId, path };
     } catch (err) { errors.push(`${path} → ${err.message}`); }
   }
   throw new Error('找不到 dict/pool.json\n\n尝试过的路径:\n' + errors.map(e => '  - ' + e).join('\n'));
 }
 
+function getHomophones(entry) {
+  if (!entry) return [];
+  const rk = normalizeSpell(entry.reading || entry.word || '');
+  if (!rk || !readingMap.has(rk)) return [];
+  const arr = readingMap.get(rk) || [];
+  const seen = new Set();
+  const out = [];
+  for (const w of arr) {
+    if (String(w.id) === String(entry.id)) continue;
+    if (w.word === entry.word) continue;
+    if (seen.has(w.word)) continue;
+    seen.add(w.word);
+    out.push(w);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/* ============ 会话与统计 ============ */
 async function buildSession() {
   const now = new Date();
   const today = ymd(now);
-  if (meta.lastNewDate !== today) { meta.lastNewDate = today; meta.newDoneToday = 0; await saveMeta(db, meta); }
+  if (meta.lastNewDate !== today) {
+    meta.lastNewDate = today;
+    meta.newDoneToday = 0;
+    meta.reviewDoneToday = 0;
+    meta.skippedToday = 0;
+    await saveMeta(db, meta);
+  }
 
   const due = cards
     .filter(c => Number(c.state) !== Number(State.New) && toDate(c.due) <= now && pool.byId.has(String(c.id)))
     .sort((a, b) => toDate(a.due) - toDate(b.due)).slice(0, MAX_REVIEW_PER_SESSION);
 
-  const remainNew = Math.max(0, meta.newPerDay - meta.newDoneToday);
+  const remainNew = Math.max(0, meta.newPerDay - (meta.newDoneToday || 0));
   const seen = new Set(cards.map(c => String(c.id)));
   const unseen = pool.words.filter(w => !seen.has(String(w.id)));
   const picked = sample(unseen, remainNew);
@@ -1335,11 +1484,226 @@ async function buildSession() {
     }
     if (pi < picked.length) {
       const w = picked[pi++];
-      const c = createEmptyCardFn(now); c.id = String(w.id);
+      const c = createEmptyCardFn(now);
+      c.id = String(w.id);
       queue.push({ card: c, entry: w, isNew: true });
     }
   }
   session = queue;
+}
+
+/* ============ 例句抓取与挖空 ============ */
+function flattenTatoebaTranslations(translations) {
+  const out = [];
+  const walk = (v) => {
+    if (!v) return;
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (typeof v === 'object') {
+      if (v.text) out.push({ text: v.text, lang: String(v.lang || v.language || '').toLowerCase() });
+      else walk(v.translations);
+    }
+  };
+  walk(translations);
+  return out;
+}
+
+function getWordStems(entry) {
+  const word = String(entry?.word || '').trim();
+  const reading = String(entry?.reading || '').trim();
+  const list = [];
+  if (word) {
+    list.push(word);
+    // 去掉送假名/词尾
+    const stem1 = word.replace(/[ぁ-ん]+$/, '');
+    if (stem1 && stem1.length >= 1 && stem1 !== word) list.push(stem1);
+    if (word.length >= 2) list.push(word.slice(0, -1));
+  }
+  if (reading && reading !== word) {
+    list.push(reading);
+    const stem2 = reading.replace(/[ぁ-ん]+$/, '');
+    if (stem2 && stem2 !== reading && stem2.length >= 1) list.push(stem2);
+  }
+  return [...new Set(list.filter(Boolean))].sort((a, b) => b.length - a.length);
+}
+
+function buildClozeForSentence(ja, zh, en, entry) {
+  const stems = getWordStems(entry);
+  let matched = '';
+  for (const s of stems) {
+    if (ja.includes(s)) { matched = s; break; }
+  }
+  const len = ja.replace(/\s+/g, '').length;
+  let clozeHtml = '';
+  let revealHtml = '';
+
+  if (matched) {
+    const escaped = matched.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(escaped, 'g');
+    clozeHtml = escapeHtml(ja).replace(new RegExp(escapeHtml(matched).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '<span class="cloze-blank">___</span>');
+    // 用原始文本切分更稳
+    const idx = ja.indexOf(matched);
+    const before = escapeHtml(ja.slice(0, idx));
+    const after = escapeHtml(ja.slice(idx + matched.length));
+    clozeHtml = `${before}<span class="cloze-blank">___</span>${after}`;
+    revealHtml = `${before}<span class="cloze-hit">${escapeHtml(matched)}</span>${after}`;
+  } else {
+    clozeHtml = escapeHtml(ja);
+    revealHtml = escapeHtml(ja);
+  }
+
+  return {
+    ja, zh: zh || '', en: en || '',
+    matched,
+    exactMatch: matched === String(entry?.word || ''),
+    len,
+    clozeHtml,
+    revealHtml,
+  };
+}
+
+function pickBestCloze(examples, entry) {
+  if (!examples || !examples.length) return null;
+  const built = examples.map(ex => buildClozeForSentence(ex.ja, ex.zh, ex.en, entry));
+  const exact = built.filter(b => b.matched && b.len >= 8 && b.len <= 25);
+  if (exact.length) return exact.sort((a, b) => Math.abs(a.len - 15) - Math.abs(b.len - 15))[0];
+  const stem = built.filter(b => b.matched);
+  if (stem.length) return stem.sort((a, b) => Math.abs(a.len - 15) - Math.abs(b.len - 15))[0];
+  const inRange = built.filter(b => b.len >= 8 && b.len <= 25);
+  if (inRange.length) return inRange[0];
+  return built[0];
+}
+
+async function fetchTatoebaExamples(word, entry = null) {
+  const key = 'tatoeba:' + word;
+  if (exampleCache.has(key)) return exampleCache.get(key);
+
+  const base = 'https://api.tatoeba.org/unstable/sentences';
+  const common = `lang=jpn&q=${encodeURIComponent(word)}&sort=relevance&limit=6`;
+  const urls = [
+    `${base}?${common}&showtrans:lang=cmn`,
+    `${base}?${common}&showtrans:lang=eng`,
+  ];
+
+  const all = [];
+  const errors = [];
+  for (const url of urls) {
+    try {
+      const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 9000);
+      const results = data.data || data.results || [];
+      for (const r of results) {
+        const ja = r.text || (r.sentence && r.sentence.text) || '';
+        if (!ja) continue;
+        const trans = flattenTatoebaTranslations(r.translations || (r.sentence && r.sentence.translations));
+        let zh = '', en = '';
+        for (const t of trans) {
+          if (!zh && (t.lang.startsWith('cmn') || t.lang.startsWith('zho') || t.lang.startsWith('zh'))) zh = t.text;
+          if (!en && t.lang.startsWith('eng')) en = t.text;
+        }
+        const exist = all.find(x => x.ja === ja);
+        if (exist) {
+          if (!exist.zh && zh) exist.zh = zh;
+          if (!exist.en && en) exist.en = en;
+        } else {
+          all.push({ ja, zh, en, source: 'Tatoeba' });
+        }
+      }
+    } catch (e) { errors.push(e.message); }
+  }
+
+  // 长度 8~25 优先排序
+  const scored = all.map(ex => {
+    const b = buildClozeForSentence(ex.ja, ex.zh, ex.en, entry || { word });
+    return { ...ex, _score: b.matched ? (b.len >= 8 && b.len <= 25 ? 3 : 2) : (b.len >= 8 && b.len <= 25 ? 1 : 0) };
+  }).sort((a, b) => b._score - a._score).slice(0, 6).map(({_score, ...rest}) => rest);
+
+  const res = { examples: scored, error: scored.length ? '' : errors.join(' | ') };
+  exampleCache.set(key, res);
+  return res;
+}
+
+async function fetchMassifExamples(word) {
+  const key = 'massif:' + word;
+  if (exampleCache.has(key)) return exampleCache.get(key);
+  try {
+    const url = `https://massif.la/ja/search?q=${encodeURIComponent(word)}`;
+    const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 6000);
+    const results = data.results || data.data || [];
+    const examples = [];
+    for (const r of results.slice(0, 3)) {
+      const ja = r.sentence || r.text || r.japanese || '';
+      if (ja) examples.push({ ja, zh: '', en: r.english || r.translation || '', source: 'Massif' });
+    }
+    const res = { examples, error: '' };
+    exampleCache.set(key, res);
+    return res;
+  } catch {
+    const res = { examples: [], error: '' };
+    exampleCache.set(key, res);
+    return res;
+  }
+}
+
+async function fetchJishoSummary(word) {
+  const key = 'jisho:' + word;
+  if (exampleCache.has(key)) return exampleCache.get(key);
+  try {
+    const url = `https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(word)}`;
+    const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 5000);
+    const matched = (data.data || []).find(item => {
+      const forms = (item.japanese || []).map(j => j.word || j.reading);
+      return forms.includes(word);
+    }) || (data.data && data.data[0]);
+
+    const blocks = [];
+    if (matched && Array.isArray(matched.senses)) {
+      for (const s of matched.senses) {
+        const posList = s.parts_of_speech || [];
+        const defs = s.english_definitions || [];
+        if (posList.length || defs.length) {
+          blocks.push({
+            pos: posList.map(p => JM_POS_MAP[p] || p).join(' / ') || '释义',
+            en: defs.join('；'),
+          });
+        }
+      }
+    }
+    const res = { blocks, error: '' };
+    exampleCache.set(key, res);
+    return res;
+  } catch {
+    const res = { blocks: [], error: '' };
+    exampleCache.set(key, res);
+    return res;
+  }
+}
+
+/* ============ 进度与 Header ============ */
+function updateHeader() {
+  const now = new Date();
+  const remain = session.length + (current ? 1 : 0);
+  const dueCount = cards.filter(c => Number(c.state) !== Number(State.New) && toDate(c.due) <= now).length;
+  const newDone = meta?.newDoneToday || 0;
+  const revDone = meta?.reviewDoneToday || 0;
+  const skipDone = meta?.skippedToday || 0;
+  const totalDone = newDone + revDone + skipDone;
+  const totalToday = totalDone + remain;
+  const pct = totalToday > 0 ? Math.min(100, Math.round(totalDone / totalToday * 100)) : 100;
+
+  document.getElementById('progress').textContent =
+    `剩余 ${remain} 张 · ${schedulerMode === 'ts-fsrs' ? 'FSRS' : '兜底调度'}`;
+  document.getElementById('stats').textContent =
+    `新词 ${newDone}/${meta.newPerDay} · 待复习 ${dueCount}`;
+  document.getElementById('progressFill').style.width = `${pct}%`;
+  document.getElementById('progressMetaLeft').textContent =
+    `今日已完成 ${totalDone}（新词 ${newDone}/${meta.newPerDay}${skipDone ? ` · 跳过 ${skipDone}` : ''}）`;
+  document.getElementById('progressMetaRight').textContent =
+    `待复习 ${dueCount} · 剩余 ${remain} 张`;
+}
+
+/* ============ 渲染卡片 ============ */
+function renderClozePlaceholderHtml() {
+  if (!settings.clozeMode) return '';
+  return `<div class="cloze-box" id="clozeBox"><span class="tag">例句挖空</span><span class="detail-muted">正在加载例句…</span></div>`;
 }
 
 function render() {
@@ -1349,38 +1713,113 @@ function render() {
     updateHeader();
     return;
   }
-  const { entry, revealed } = current;
+  const { entry, revealed, isNew } = current;
   const morae = toMorae(entry.reading || '');
   const pat = pitchPattern(morae, entry.pitch);
   const showReading = entry.reading && entry.reading !== entry.word;
+  const spellMode = !!settings.spellTestMode;
+  const canSpeak = !!settings.speechEnabled && ('speechSynthesis' in window);
 
-  let html = `<div class="card">`;
-  html += `<button class="detail-btn" id="detailBtn">详细</button>`;
-  html += `<div class="word">${escapeHtml(entry.word)}</div>`;
-  if (showReading) html += `<div class="reading">${escapeHtml(entry.reading)}</div>`;
-  if (pat) {
-    const spans = pat.morae.map((m, i) =>
-      `<span class="mora ${pat.seq[i] === 'H' ? 'hi' : 'lo'}">${escapeHtml(m)}</span>`
-    ).join('');
-    html += `<div class="pitch">${spans}<span class="pitch-num">[${entry.pitch}]</span></div>`;
-  }
-  if (revealed) html += renderBack(entry);
-  else html += `<div class="hint">按空格或点击「显示答案」</div>`;
-  html += `</div>`;
+  const zhList = entry.glossZh || [];
+  const enList = entry.glossEn || [];
+  const glossList = zhList.length ? zhList : enList;
 
-  if (revealed) {
+  let html = '';
+
+  if (!revealed && spellMode) {
+    // 自测模式：不显示词头/读音/音调
+    html += `<div class="card">`;
+    html += `<button class="detail-btn" id="detailBtn">详细</button>`;
+    html += `<div style="font-size:14px;color:var(--muted);font-weight:600">看释义 / 语境写出单词</div>`;
+    html += `<div class="gloss" style="margin-top:10px">`;
+    if (glossList.length) {
+      html += `<ol>${glossList.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ol>`;
+    } else {
+      html += `<div style="color:var(--muted)">（暂无释义提示）</div>`;
+    }
+    html += `</div>`;
+    const posZh = mapJmPos(entry.pos);
+    if (posZh.length) html += `<div class="pos">${posZh.map(escapeHtml).join(' · ')}</div>`;
+    html += renderClozePlaceholderHtml();
+    html += `<div class="spell-box">
+      <label>输入假名或汉字（回车检查）</label>
+      <div class="spell-row">
+        <input id="spellInput" autocomplete="off" autocapitalize="off" placeholder="例如：そうさ / 操作">
+        <button class="primary" id="checkSpellBtn">检查</button>
+      </div>
+      <div id="spellFeedback" class="spell-feedback"></div>
+    </div>`;
+    html += `</div>`;
+    html += `<div class="actions"><button class="primary" id="show">显示答案</button></div>`;
+    html += `<button class="known-btn" id="knownBtn">✓ 我已认识，跳过（不占今日新词）</button>`;
+  } else if (!revealed) {
+    // 普通正面
+    html += `<div class="card">`;
+    html += `<button class="detail-btn" id="detailBtn">详细</button>`;
+    if (canSpeak) html += `<button class="speak-btn" id="speakWordBtn" title="朗读" style="position:absolute;top:44px;right:14px">🔊</button>`;
+    html += `<div class="word">${escapeHtml(entry.word)}</div>`;
+    if (showReading) html += `<div class="reading">${escapeHtml(entry.reading)}</div>`;
+    if (pat) {
+      const spans = pat.morae.map((m, i) =>
+        `<span class="mora ${pat.seq[i] === 'H' ? 'hi' : 'lo'}">${escapeHtml(m)}</span>`
+      ).join('');
+      html += `<div class="pitch">${spans}<span class="pitch-num">[${entry.pitch}]</span></div>`;
+    }
+    html += renderClozePlaceholderHtml();
+    html += `<div class="hint">按空格或点击「显示答案」</div>`;
+    html += `</div>`;
+    html += `<div class="actions"><button class="primary" id="show">显示答案</button></div>`;
+    html += `<button class="known-btn" id="knownBtn">✓ 我已认识，跳过（不占今日新词）</button>`;
+  } else {
+    // 已揭晓
+    html += `<div class="card">`;
+    html += `<button class="detail-btn" id="detailBtn">详细</button>`;
+    if (canSpeak) html += `<button class="speak-btn" id="speakWordBtn" title="朗读" style="position:absolute;top:44px;right:14px">🔊</button>`;
+    html += `<div class="word">${escapeHtml(entry.word)}</div>`;
+    if (showReading) html += `<div class="reading">${escapeHtml(entry.reading)}</div>`;
+    if (pat) {
+      const spans = pat.morae.map((m, i) =>
+        `<span class="mora ${pat.seq[i] === 'H' ? 'hi' : 'lo'}">${escapeHtml(m)}</span>`
+      ).join('');
+      html += `<div class="pitch">${spans}<span class="pitch-num">[${entry.pitch}]</span></div>`;
+    }
+
+    if (spellMode && current.spellChecked === false) {
+      html += `<div class="spell-feedback bad" style="margin-top:10px">自测未匹配，正确答案：${escapeHtml(entry.word)} / ${escapeHtml(entry.reading || '')}</div>`;
+    } else if (spellMode && current.spellChecked === true) {
+      html += `<div class="spell-feedback ok" style="margin-top:10px">✓ 拼写/读音匹配</div>`;
+    }
+
+    html += renderBack(entry);
+
+    const homo = settings.homophones ? getHomophones(entry) : [];
+    if (homo.length) {
+      html += `<div class="homophone-hint">同音词（${escapeHtml(entry.reading || '')}）：` +
+        homo.map(w => `<span class="homophone-chip">${escapeHtml(w.word)}</span>`).join('') +
+        `</div>`;
+    }
+
+    html += renderClozePlaceholderHtml();
+    html += `</div>`;
+
     html += `<div class="actions">
       <button class="rate-again rate-btn" data-rating="1">不认识<span class="sub">忘记 / 没印象</span></button>
       <button class="rate-hard  rate-btn" data-rating="2">模糊<span class="sub">想了一下才记起</span></button>
       <button class="rate-good  rate-btn" data-rating="3">记得<span class="sub">正常认出</span></button>
       <button class="rate-easy  rate-btn" data-rating="4">熟练<span class="sub">秒答 / 太简单</span></button>
     </div>`;
-  } else {
-    html += `<div class="actions"><button class="primary" id="show">显示答案</button></div>`;
   }
+
   main.innerHTML = html;
   bindEvents();
   updateHeader();
+  hydrateCardCloze();
+  if (!revealed && spellMode) {
+    setTimeout(() => {
+      const inp = document.getElementById('spellInput');
+      if (inp) inp.focus();
+    }, 30);
+  }
 }
 
 function renderBack(entry) {
@@ -1396,25 +1835,151 @@ function renderBack(entry) {
   return html;
 }
 
-function updateHeader() {
-  const remain = session.length + (current ? 1 : 0);
-  document.getElementById('progress').textContent = `剩余 ${remain} 张 · ${schedulerMode === 'ts-fsrs' ? 'FSRS' : '兜底调度'}`;
-  const now = new Date();
-  const dueCount = cards.filter(c => Number(c.state) !== Number(State.New) && toDate(c.due) <= now).length;
-  document.getElementById('stats').textContent = `待复习 ${dueCount} · 今日新词 ${meta.newDoneToday}/${meta.newPerDay}`;
+async function hydrateCardCloze() {
+  if (!current || !settings.clozeMode) return;
+  const box = document.getElementById('clozeBox');
+  if (!box) return;
+  const { entry, revealed } = current;
+  try {
+    const res = await fetchTatoebaExamples(entry.word, entry);
+    // 当前卡片可能已切换
+    if (!current || current.entry.id !== entry.id) return;
+    const boxNow = document.getElementById('clozeBox');
+    if (!boxNow) return;
+
+    const best = pickBestCloze(res.examples || [], entry);
+    if (!best) {
+      boxNow.innerHTML = `<span class="tag">例句挖空</span><span class="detail-muted">暂无合适例句</span>`;
+      return;
+    }
+
+    if (!revealed) {
+      const hint = best.matched
+        ? (best.exactMatch ? '' : `<div class="cloze-sub">提示：句中含词干「${escapeHtml(best.matched)}」</div>`)
+        : `<div class="cloze-sub">未在例句中匹配到目标词，整句展示</div>`;
+      boxNow.innerHTML = `<span class="tag">例句挖空</span>${best.clozeHtml}${hint}`;
+    } else {
+      const speakBtn = settings.speechEnabled
+        ? `<button class="speak-btn cloze-speak" data-sentence="${escapeHtml(best.ja)}" title="朗读例句">🔊</button>`
+        : '';
+      const trans = best.zh || best.en || '';
+      boxNow.innerHTML = `<span class="tag">完整例句</span>${best.revealHtml}${speakBtn}
+        ${trans ? `<div class="cloze-sub">${escapeHtml(trans)}</div>` : ''}`;
+      const sb = boxNow.querySelector('.cloze-speak');
+      if (sb) sb.onclick = () => speakJapanese(best.ja);
+    }
+  } catch (e) {
+    const boxNow = document.getElementById('clozeBox');
+    if (boxNow) boxNow.innerHTML = `<span class="tag">例句挖空</span><span class="detail-muted">例句获取失败</span>`;
+  }
 }
 
+/* ============ 事件 ============ */
 function bindEvents() {
   const showBtn = document.getElementById('show');
   if (showBtn) showBtn.onclick = reveal;
+
   const detailBtn = document.getElementById('detailBtn');
   if (detailBtn) detailBtn.onclick = () => { if (current) openDetail(current.entry); };
+
+  const speakBtn = document.getElementById('speakWordBtn');
+  if (speakBtn) speakBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (!current) return;
+    const e2 = current.entry;
+    speakJapanese(e2.word + (e2.reading && e2.reading !== e2.word ? '，' + e2.reading : ''));
+  };
+
+  const knownBtn = document.getElementById('knownBtn');
+  if (knownBtn) knownBtn.onclick = markCurrentAsKnown;
+
+  const checkBtn = document.getElementById('checkSpellBtn');
+  if (checkBtn) checkBtn.onclick = checkSpellAndReveal;
+
+  const spellInput = document.getElementById('spellInput');
+  if (spellInput) {
+    spellInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (!current) return;
+        if (!current.revealed) checkSpellAndReveal();
+      }
+    });
+  }
+
   document.querySelectorAll('[data-rating]').forEach(btn => {
     btn.onclick = () => rate(parseInt(btn.dataset.rating, 10));
   });
 }
-function reveal() { if (!current || current.revealed) return; current.revealed = true; render(); }
 
+function checkSpellAndReveal() {
+  if (!current || current.revealed) return;
+  const inp = document.getElementById('spellInput');
+  const raw = inp ? inp.value : '';
+  const norm = normalizeSpell(raw);
+  const entry = current.entry;
+  const candidates = new Set([
+    normalizeSpell(entry.word),
+    normalizeSpell(entry.reading),
+    kataToHira(normalizeSpell(entry.word)),
+    kataToHira(normalizeSpell(entry.reading)),
+  ]);
+  const ok = norm && (candidates.has(norm) || candidates.has(kataToHira(norm)));
+  current.spellChecked = !!ok;
+  current.revealed = true;
+  render();
+  if (ok) {
+    setTimeout(() => {
+      const fb = document.querySelector('.spell-feedback.ok');
+      if (fb) fb.scrollIntoView({ block: 'nearest' });
+    }, 50);
+  }
+}
+
+function reveal() {
+  if (!current || current.revealed) return;
+  if (settings.spellTestMode) {
+    const inp = document.getElementById('spellInput');
+    const raw = inp ? inp.value : '';
+    if (raw.trim()) {
+      checkSpellAndReveal();
+      return;
+    }
+    current.spellChecked = null;
+  }
+  current.revealed = true;
+  render();
+}
+
+/* ============ 一键已会 / 跳过 ============ */
+async function markCurrentAsKnown() {
+  if (!current) return;
+  const { card, entry } = current;
+  const now = new Date();
+  const updated = {
+    ...card,
+    id: String(entry.id),
+    state: Number(State.Review),
+    due: new Date(now.getTime() + 60 * 86400000),
+    scheduled_days: 60,
+    elapsed_days: 0,
+    reps: Math.max((card.reps || 0) + 1, 1),
+    stability: Math.max(card.stability || 0, 30),
+    difficulty: card.difficulty || 5,
+    last_review: now,
+  };
+  await putCard(db, serializeCard(updated));
+  const idx = cards.findIndex(c => String(c.id) === updated.id);
+  if (idx >= 0) cards[idx] = updated; else cards.push(updated);
+  cardMap.set(updated.id, updated);
+
+  meta.skippedToday = (meta.skippedToday || 0) + 1;
+  await saveMeta(db, meta);
+
+  nextCard();
+}
+
+/* ============ 评分 ============ */
 async function rate(rating) {
   if (!current || !current.revealed) return;
   const { card, entry, isNew } = current;
@@ -1424,18 +1989,33 @@ async function rate(rating) {
     const scheduling = f.repeat(card, now);
     const rec = scheduling[rating] || (scheduling.record && scheduling.record[rating]);
     updated = rec && rec.card ? rec.card : scheduling.card;
-  } catch (err) { updated = { ...card, due: new Date(now.getTime() + 86400000), state: State.Review }; }
+  } catch (err) {
+    updated = { ...card, due: new Date(now.getTime() + 86400000), state: State.Review };
+  }
   updated.id = String(entry.id);
   await putCard(db, serializeCard(updated));
   const idx = cards.findIndex(c => String(c.id) === updated.id);
   if (idx >= 0) cards[idx] = updated; else cards.push(updated);
   cardMap.set(updated.id, updated);
-  if (isNew) { meta.newDoneToday++; await saveMeta(db, meta); }
+
+  if (isNew) meta.newDoneToday = (meta.newDoneToday || 0) + 1;
+  else meta.reviewDoneToday = (meta.reviewDoneToday || 0) + 1;
+  await saveMeta(db, meta);
+
   if (rating === Rating.Again) session.push({ card: updated, entry, isNew: false });
   nextCard();
 }
-function nextCard() { current = session.shift() || null; if (current) current.revealed = false; render(); }
 
+function nextCard() {
+  current = session.shift() || null;
+  if (current) {
+    current.revealed = false;
+    current.spellChecked = null;
+  }
+  render();
+}
+
+/* ============ 日语活用引擎 ============ */
 const GODAN_ROW = {
   'う': { a:'わ', i:'い', e:'え', o:'お', te:'って', ta:'った' },
   'く': { a:'か', i:'き', e:'け', o:'こ', te:'いて', ta:'いた' },
@@ -1524,6 +2104,7 @@ function renderConjugation(entry) {
   return html;
 }
 
+/* ============ 详细页 ============ */
 function openDetail(entry) {
   document.getElementById('dwWord').textContent = entry.word;
   document.getElementById('dwReading').textContent = entry.reading && entry.reading !== entry.word ? entry.reading : '';
@@ -1558,6 +2139,9 @@ function openDetail(entry) {
   loadOnlineDetailInto(entry, document.getElementById('exBox'));
   loadWiktionaryInto(entry, document.getElementById('wkBox'));
 
+  // 绑定详情页音调听音小练习
+  bindPitchQuiz(entry);
+
   const aiBox = document.getElementById('aiBox');
   const aiBtn = document.getElementById('aiBtn');
   const aiUsageBtn = document.getElementById('aiUsageBtn');
@@ -1588,10 +2172,40 @@ function openDetail(entry) {
   };
 }
 
+function bindPitchQuiz(entry) {
+  const btnSpeak = document.getElementById('pitchSpeakBtn');
+  if (btnSpeak) btnSpeak.onclick = () => {
+    speakJapanese(entry.word + (entry.reading && entry.reading !== entry.word ? '，' + entry.reading : ''));
+  };
+  const quiz = document.getElementById('pitchQuizBox');
+  if (!quiz) return;
+  const msg = document.getElementById('pitchQuizMsg');
+  quiz.querySelectorAll('[data-pitch-ans]').forEach(btn => {
+    btn.onclick = () => {
+      const ans = parseInt(btn.dataset.pitchAns, 10);
+      const correct = entry.pitch != null ? Number(entry.pitch) : null;
+      quiz.querySelectorAll('[data-pitch-ans]').forEach(b => b.classList.remove('picked-ok', 'picked-bad'));
+      if (correct === null) {
+        if (msg) msg.textContent = '暂无音调数据';
+        return;
+      }
+      if (ans === correct) {
+        btn.classList.add('picked-ok');
+        if (msg) msg.textContent = `✓ 正确：核位置 [${correct}]`;
+      } else {
+        btn.classList.add('picked-bad');
+        if (msg) msg.textContent = `✗ 正确应为 [${correct}]`;
+      }
+    };
+  });
+}
+
 function renderDetailBase(entry) {
   const pitches = Array.isArray(entry.pitches) ? entry.pitches : (entry.pitch != null ? [entry.pitch] : []);
   const morae = toMorae(entry.reading || '');
   let html = `<section class="detail-section">`;
+  const canSpeak = !!settings.speechEnabled && ('speechSynthesis' in window);
+
   if (pitches.length) {
     html += `<h3>音调</h3>`;
     for (const p of pitches) {
@@ -1599,7 +2213,22 @@ function renderDetailBase(entry) {
       const spans = pat.morae.map((m, i) => `<span class="mora ${pat.seq[i] === 'H' ? 'hi' : 'lo'}">${escapeHtml(m)}</span>`).join('');
       html += `<div class="pitch">${spans}<span class="pitch-num">[${p}]</span></div>`;
     }
+    if (canSpeak && entry.pitch != null && morae.length) {
+      const maxAns = Math.max(morae.length, Number(entry.pitch) || 0);
+      let btns = `<button data-pitch-ans="0">0 平板</button>`;
+      for (let i = 1; i <= maxAns; i++) btns += `<button data-pitch-ans="${i}">${i}</button>`;
+      html += `<div class="pitch-quiz">
+        <button id="pitchSpeakBtn" class="speak-btn" style="border:1px solid var(--line)">🔊 听音选核</button>
+        <span>点击核位置：</span>
+        <span id="pitchQuizBox">${btns}</span>
+        <span id="pitchQuizMsg" class="pitch-quiz-msg"></span>
+      </div>`;
+    }
+  } else if (canSpeak) {
+    html += `<h3>发音</h3>`;
+    html += `<div class="pitch-quiz"><button id="pitchSpeakBtn" class="speak-btn" style="border:1px solid var(--line)">🔊 听发音</button></div>`;
   }
+
   const metaParts = [];
   if (entry.jlpt != null) metaParts.push('JLPT N' + entry.jlpt);
   if (entry.freq != null) metaParts.push('汉字频率 ' + entry.freq);
@@ -1616,122 +2245,25 @@ function renderDetailBase(entry) {
   if (entry.glossEn && entry.glossEn.length) {
     html += `<h3>英文参考</h3><ul class="detail-list">${entry.glossEn.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>`;
   }
+
+  const homo = settings.homophones ? getHomophones(entry) : [];
+  if (homo.length) {
+    html += `<div class="homophone-hint">同音词（${escapeHtml(entry.reading || '')}）：` +
+      homo.map(w => `<span class="homophone-chip">${escapeHtml(w.word)}</span>`).join('') +
+      `</div>`;
+  }
+
   html += `</section>`;
   return html;
 }
 
-function flattenTatoebaTranslations(translations) {
-  const out = [];
-  const walk = (v) => {
-    if (!v) return;
-    if (Array.isArray(v)) { v.forEach(walk); return; }
-    if (typeof v === 'object') {
-      if (v.text) out.push({ text: v.text, lang: String(v.lang || v.language || '').toLowerCase() });
-      else walk(v.translations);
-    }
-  };
-  walk(translations);
-  return out;
-}
-
-async function fetchTatoebaExamples(word) {
-  const key = 'tatoeba:' + word;
-  if (exampleCache.has(key)) return exampleCache.get(key);
-
-  const base = 'https://api.tatoeba.org/unstable/sentences';
-  const common = `lang=jpn&q=${encodeURIComponent(word)}&sort=relevance&limit=4`;
-  const urls = [
-    `${base}?${common}&showtrans:lang=cmn`,
-    `${base}?${common}&showtrans:lang=eng`,
-  ];
-
-  const examples = [];
-  const errors = [];
-  for (const url of urls) {
-    try {
-      const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 9000);
-      const results = data.data || data.results || [];
-      for (const r of results) {
-        const ja = r.text || (r.sentence && r.sentence.text) || '';
-        if (!ja) continue;
-        const trans = flattenTatoebaTranslations(r.translations || (r.sentence && r.sentence.translations));
-        let zh = '', en = '';
-        for (const t of trans) {
-          if (!zh && (t.lang.startsWith('cmn') || t.lang.startsWith('zho') || t.lang.startsWith('zh'))) zh = t.text;
-          if (!en && t.lang.startsWith('eng')) en = t.text;
-        }
-        if (!examples.find(x => x.ja === ja)) examples.push({ ja, zh, en, source: 'Tatoeba' });
-        if (examples.length >= 6) break;
-      }
-    } catch (e) { errors.push(e.message); }
-  }
-  const res = { examples, error: examples.length ? '' : errors.join(' | ') };
-  exampleCache.set(key, res);
-  return res;
-}
-
-async function fetchMassifExamples(word) {
-  const key = 'massif:' + word;
-  if (exampleCache.has(key)) return exampleCache.get(key);
-  try {
-    const url = `https://massif.la/ja/search?q=${encodeURIComponent(word)}`;
-    const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 6000);
-    const results = data.results || data.data || [];
-    const examples = [];
-    for (const r of results.slice(0, 3)) {
-      const ja = r.sentence || r.text || r.japanese || '';
-      if (ja) examples.push({ ja, zh: '', en: r.english || r.translation || '', source: 'Massif' });
-    }
-    const res = { examples, error: '' };
-    exampleCache.set(key, res);
-    return res;
-  } catch {
-    const res = { examples: [], error: '' };
-    exampleCache.set(key, res);
-    return res;
-  }
-}
-
-async function fetchJishoSummary(word) {
-  const key = 'jisho:' + word;
-  if (exampleCache.has(key)) return exampleCache.get(key);
-  try {
-    const url = `https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(word)}`;
-    const { data } = await fetchJsonSmart(url, { headers: { 'Accept': 'application/json' } }, 5000);
-    const matched = (data.data || []).find(item => {
-      const forms = (item.japanese || []).map(j => j.word || j.reading);
-      return forms.includes(word);
-    }) || (data.data && data.data[0]);
-
-    const blocks = [];
-    if (matched && Array.isArray(matched.senses)) {
-      for (const s of matched.senses) {
-        const posList = s.parts_of_speech || [];
-        const defs = s.english_definitions || [];
-        if (posList.length || defs.length) {
-          blocks.push({
-            pos: posList.map(p => JM_POS_MAP[p] || p).join(' / ') || '释义',
-            en: defs.join('；'),
-          });
-        }
-      }
-    }
-    const res = { blocks, error: '' };
-    exampleCache.set(key, res);
-    return res;
-  } catch {
-    const res = { blocks: [], error: '' };
-    exampleCache.set(key, res);
-    return res;
-  }
-}
-
+/* ============ 联网详情 ============ */
 async function loadOnlineDetailInto(entry, box) {
   box.textContent = '正在联网获取中文释义与例句…';
   box.className = 'detail-muted';
 
   const [tatoeba, massif, jisho] = await Promise.all([
-    fetchTatoebaExamples(entry.word),
+    fetchTatoebaExamples(entry.word, entry),
     fetchMassifExamples(entry.word),
     fetchJishoSummary(entry.word),
   ]);
@@ -1744,9 +2276,7 @@ async function loadOnlineDetailInto(entry, box) {
       if (existing) {
         if (!existing.zh && ex.zh) existing.zh = ex.zh;
         if (!existing.en && ex.en) existing.en = ex.en;
-      } else {
-        allExamples.push({ ...ex });
-      }
+      } else allExamples.push({ ...ex });
     }
   };
   addExamples(tatoeba.examples);
@@ -1761,30 +2291,15 @@ async function loadOnlineDetailInto(entry, box) {
   if (!hasOnlineZh) {
     const localZh = (entry.glossZh || []).join('；');
     if (localZh) {
-      onlineBlocks.unshift({
-        pos: mapJmPos(entry.pos).join(' / ') || '释义',
-        zh: localZh,
-        en: '',
-        examples: [],
-        local: true,
-      });
+      onlineBlocks.unshift({ pos: mapJmPos(entry.pos).join(' / ') || '释义', zh: localZh, en: '', examples: [], local: true });
     } else if (entry.glossEn && entry.glossEn.length) {
-      onlineBlocks.unshift({
-        pos: mapJmPos(entry.pos).join(' / ') || '释义',
-        zh: '',
-        en: entry.glossEn.join('；'),
-        examples: [],
-        local: true,
-      });
+      onlineBlocks.unshift({ pos: mapJmPos(entry.pos).join(' / ') || '释义', zh: '', en: entry.glossEn.join('；'), examples: [], local: true });
     }
   }
 
   if (allExamples.length && onlineBlocks.length) onlineBlocks[0].examples = allExamples;
   else if (allExamples.length && !onlineBlocks.length) {
-    onlineBlocks.push({
-      pos: mapJmPos(entry.pos).join(' / ') || '例句',
-      zh: '', en: '', examples: allExamples,
-    });
+    onlineBlocks.push({ pos: mapJmPos(entry.pos).join(' / ') || '例句', zh: '', en: '', examples: allExamples });
   }
 
   let html = '';
@@ -1799,8 +2314,10 @@ async function loadOnlineDetailInto(entry, box) {
       for (const ex of b.examples) {
         const sub = ex.zh ? ex.zh : (ex.en ? '[英文] ' + ex.en : '');
         const src = ex.source ? `<span class="source-tag">${escapeHtml(ex.source)}</span>` : '';
+        const speak = settings.speechEnabled
+          ? `<button class="speak-btn" data-sentence="${escapeHtml(ex.ja)}" title="朗读例句">🔊</button>` : '';
         html += `<div class="meaning-example">
-          <div>${escapeHtml(ex.ja)}${src}</div>
+          <div>${escapeHtml(ex.ja)}${src}${speak}</div>
           ${sub ? `<div class="sub">${escapeHtml(sub)}</div>` : ''}
         </div>`;
       }
@@ -1815,9 +2332,15 @@ async function loadOnlineDetailInto(entry, box) {
 
   box.className = '';
   box.innerHTML = html;
+  box.querySelectorAll('.speak-btn[data-sentence]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      speakJapanese(btn.dataset.sentence);
+    };
+  });
 }
 
-/* ---------- Wiktionary 结构化解析：保留表格、例句子列表、回退补充 ---------- */
+/* ============ Wiktionary ============ */
 function cleanInlineText(s) {
   return String(s || '')
     .replace(/\[\d+\]/g, '')
@@ -1827,34 +2350,24 @@ function cleanInlineText(s) {
     .replace(/\s+/g, ' ')
     .trim();
 }
-
 function nodeTextWithoutControls(el) {
   if (!el) return '';
   const clone = el.cloneNode(true);
   clone.querySelectorAll('.mw-editsection, sup.reference, .reference, style, script').forEach(x => x.remove());
   return cleanInlineText(clone.textContent);
 }
-
 function cloneTableToHtml(table) {
   const clone = table.cloneNode(true);
   clone.querySelectorAll('.mw-editsection, sup.reference, .reference, style, script').forEach(x => x.remove());
-
-  // 去掉所有属性
   clone.querySelectorAll('*').forEach(el => {
     [...el.attributes].forEach(a => el.removeAttribute(a.name));
   });
-
-  // 过滤掉明显无用的大型图标/空白单元格，保留文本结构
   const text = cleanInlineText(clone.textContent);
   if (!text) return '';
-
-  // 跳过翻译表、音高表
   if (/英語|中国語|朝鮮語|フランス語|ドイツ語|ロシア語|スペイン語/.test(text) &&
       !/語幹|未然形|連用形|終止形|連体形|仮定形|命令形|活用/.test(text)) {
     return '';
   }
-
-  // 只保留表格结构
   const tmp = document.createElement('div');
   tmp.appendChild(clone);
   const html = tmp.innerHTML
@@ -1862,22 +2375,17 @@ function cloneTableToHtml(table) {
     .replace(/\s+class="[^"]*"/gi, '');
   return `<div class="wk-table-wrap">${html.replace('<table', '<table class="wk-table"')}</div>`;
 }
-
 function buildNestedListHtml(listEl) {
   const tag = listEl.tagName === 'OL' ? 'ol' : 'ul';
   const cls = listEl.tagName === 'UL' ? 'wk-subdefs' : 'wk-defs';
   const items = Array.from(listEl.children).filter(c => c.tagName === 'LI');
-
   const parts = [];
   items.forEach((li) => {
     const clone = li.cloneNode(true);
-    // 分离直接文本与嵌套列表
     const nestedLists = Array.from(clone.children).filter(c => c.tagName === 'UL' || c.tagName === 'OL' || c.tagName === 'DL');
     nestedLists.forEach(n => n.remove());
-
     const mainText = cleanInlineText(clone.textContent);
     if (!mainText && !nestedLists.length) return;
-
     let childHtml = '';
     for (const nl of nestedLists) {
       if (nl.tagName === 'UL' || nl.tagName === 'OL') {
@@ -1887,23 +2395,19 @@ function buildNestedListHtml(listEl) {
         if (dts.length) childHtml += `<div class="wk-para">${escapeHtml(dts.join(' '))}</div>`;
       }
     }
-
     parts.push(`<li>${escapeHtml(mainText)}${childHtml}</li>`);
   });
-
   if (!parts.length) return '';
   return `<${tag} class="${cls}">${parts.join('')}</${tag}>`;
 }
 
 function extractJapaneseWiktionaryHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-
   const getHeading = (el) => {
     if (!el || el.nodeType !== 1) return null;
     if (/^H[1-6]$/.test(el.tagName)) return el;
     return el.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6');
   };
-
   const h2s = Array.from(doc.querySelectorAll('h2'));
   const jpH2 = h2s.find(h => {
     const id = h.id || (h.querySelector('.mw-headline') && h.querySelector('.mw-headline').id) || '';
@@ -1915,7 +2419,6 @@ function extractJapaneseWiktionaryHtml(html) {
   let startEl = jpH2;
   if (jpH2.parentElement && jpH2.parentElement.classList.contains('mw-heading')) startEl = jpH2.parentElement;
 
-  // 不再跳过「活用」，以便保留活用表
   const SKIP_SECTIONS = new Set([
     '発音', '翻訳', '脚注', '注釈', '出典', '参考文献',
     '関連項目', 'カテゴリ', '外部リンク', '派生語'
@@ -1923,7 +2426,6 @@ function extractJapaneseWiktionaryHtml(html) {
 
   const blocks = [];
   const notes = [];
-
   const prev = startEl.previousElementSibling;
   if (prev && (prev.matches('.hatnote, .dablink, .rellink, #hatnote') || /hatnote|dablink|rellink/i.test(prev.className || ''))) {
     const t = nodeTextWithoutControls(prev);
@@ -1938,39 +2440,30 @@ function extractJapaneseWiktionaryHtml(html) {
       const tag = heading.tagName.toUpperCase();
       const title = nodeTextWithoutControls(heading);
       if (tag === 'H2') break;
-      if (SKIP_SECTIONS.has(title)) {
-        skip = true;
-      } else {
-        skip = false;
-        if (title) blocks.push({ type: 'head', text: title });
-      }
+      if (SKIP_SECTIONS.has(title)) skip = true;
+      else { skip = false; if (title) blocks.push({ type: 'head', text: title }); }
       el = el.nextElementSibling;
       continue;
     }
     if (skip) { el = el.nextElementSibling; continue; }
-
     if (el.matches('.hatnote, .dablink, .rellink, #hatnote') || /hatnote|dablink|rellink/i.test(el.className || '')) {
       const t = nodeTextWithoutControls(el);
       if (t && !notes.includes(t)) notes.push(t);
       el = el.nextElementSibling;
       continue;
     }
-
-    // 表格：保留活用表等
     if (el.tagName === 'TABLE') {
       const tblHtml = cloneTableToHtml(el);
       if (tblHtml) blocks.push({ type: 'html', html: tblHtml });
       el = el.nextElementSibling;
       continue;
     }
-    // 包含表格的容器
     if (el.tagName === 'DIV' && el.querySelector('table')) {
       const tables = Array.from(el.querySelectorAll('table'));
       for (const tb of tables) {
         const tblHtml = cloneTableToHtml(tb);
         if (tblHtml) blocks.push({ type: 'html', html: tblHtml });
       }
-      // 容器里表格外的文字也可能有用
       const clone = el.cloneNode(true);
       clone.querySelectorAll('table, .mw-editsection, sup.reference, style, script').forEach(x => x.remove());
       const t = cleanInlineText(clone.textContent);
@@ -1978,14 +2471,12 @@ function extractJapaneseWiktionaryHtml(html) {
       el = el.nextElementSibling;
       continue;
     }
-
     if (el.tagName === 'P') {
       const t = nodeTextWithoutControls(el);
       if (t) blocks.push({ type: 'term', text: t.replace(/([^\s(【])(\()/g, '$1 $2') });
       el = el.nextElementSibling;
       continue;
     }
-
     if (el.tagName === 'OL') {
       const listHtml = buildNestedListHtml(el);
       if (listHtml) blocks.push({ type: 'html', html: listHtml });
@@ -1998,19 +2489,15 @@ function extractJapaneseWiktionaryHtml(html) {
       el = el.nextElementSibling;
       continue;
     }
-
     if (el.tagName === 'DIV') {
       const t = nodeTextWithoutControls(el);
       if (t && t.length > 1) blocks.push({ type: 'para', text: t });
     }
-
     el = el.nextElementSibling;
   }
 
   let htmlOut = `<div class="wk-wrap">`;
-  if (notes.length) {
-    htmlOut += notes.map(n => `<div class="wk-note">${escapeHtml(n)}</div>`).join('');
-  }
+  if (notes.length) htmlOut += notes.map(n => `<div class="wk-note">${escapeHtml(n)}</div>`).join('');
   for (const b of blocks) {
     if (b.type === 'head') htmlOut += `<div class="wk-head">${escapeHtml(b.text)}</div>`;
     else if (b.type === 'term') htmlOut += `<div class="wk-term">${escapeHtml(b.text)}</div>`;
@@ -2068,8 +2555,6 @@ async function loadWiktionaryInto(entry, box) {
   box.textContent = '加载中…'; box.className = 'detail-muted';
   try {
     let wk = await fetchWiktionary(entry.word);
-
-    // 如果 Wiktionary 只有“漢字表記”一句话，尝试回退到读音或去送假名词干
     const isShortKanjiNote = wk.source === 'wiktionary-html' &&
       wk.text.length < 60 && /漢字表記/.test(wk.text);
 
@@ -2079,7 +2564,6 @@ async function loadWiktionaryInto(entry, box) {
       if (entry.reading && entry.reading !== entry.word) fallbacks.push(entry.reading);
       const stem = stripOkurigana(entry.word);
       if (stem && stem !== entry.word) fallbacks.push(stem);
-      // 去尾假名变体
       const stem2 = entry.word.replace(/[ぁ-ん]$/g, '');
       if (stem2 && stem2 !== entry.word && !fallbacks.includes(stem2)) fallbacks.push(stem2);
 
@@ -2092,7 +2576,6 @@ async function loadWiktionaryInto(entry, box) {
         }
       }
     }
-
     if (wk.source === 'none') {
       box.textContent = 'Wiktionary 暂无此词条或加载失败' + (wk.error ? '：' + wk.error : '');
       return;
@@ -2102,6 +2585,7 @@ async function loadWiktionaryInto(entry, box) {
   } catch (err) { box.textContent = 'Wiktionary 加载失败：' + err.message; }
 }
 
+/* ============ AI ============ */
 async function callAI(cacheKey, systemPrompt, userPrompt) {
   if (!settings.aiApiKey) throw new Error('请先在设置中填写 AI API Key');
   if (!settings.aiModel) throw new Error('请先在设置中填写 Model');
@@ -2112,7 +2596,6 @@ async function callAI(cacheKey, systemPrompt, userPrompt) {
   const content = await provider.chat({ baseURL, apiKey: settings.aiApiKey, model: settings.aiModel, systemPrompt, userPrompt });
   cache[cacheKey] = content; saveAICache(cache); return content;
 }
-
 async function askAIDetail(entry) {
   const cacheKey = `ai:detail:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
   const systemPrompt = '你是专业的日语词典编辑，用简体中文输出，结构清晰。';
@@ -2127,7 +2610,6 @@ async function askAIDetail(entry) {
 如有惯用语或近义辨析，加简短说明。不要输出寒暄。`;
   return callAI(cacheKey, systemPrompt, userPrompt);
 }
-
 async function askAIUsage(entry) {
   const cacheKey = `ai:usage:${settings.aiProvider}:${settings.aiModel}:${entry.word}`;
   const systemPrompt = '你是专业的日语词汇教师，用简体中文解答。';
@@ -2139,6 +2621,7 @@ async function askAIUsage(entry) {
   return callAI(cacheKey, systemPrompt, userPrompt);
 }
 
+/* ============ 已背单词本 ============ */
 function getLearnedEntries() {
   const rows = [];
   for (const c of cards) {
@@ -2151,7 +2634,6 @@ function getLearnedEntries() {
   rows.sort((a, b) => toDate(b.card.last_review || b.card.due) - toDate(a.card.last_review || a.card.due));
   return rows;
 }
-
 function renderWordbook() {
   const listEl = document.getElementById('wbList');
   const titleEl = document.getElementById('wbTitle');
@@ -2159,9 +2641,7 @@ function renderWordbook() {
   let rows = getLearnedEntries(); const totalAll = rows.length;
 
   const q = wbQuery.trim().toLowerCase();
-  if (q) {
-    rows = rows.filter(({ entry }) => [entry.word, entry.reading, ...(entry.glossZh || []), ...(entry.glossEn || [])].join(' ').toLowerCase().includes(q));
-  }
+  if (q) rows = rows.filter(({ entry }) => [entry.word, entry.reading, ...(entry.glossZh || []), ...(entry.glossEn || [])].join(' ').toLowerCase().includes(q));
   if (wbFilter === 'due') rows = rows.filter(r => r.isDue);
   else if (wbFilter === 'learning') rows = rows.filter(r => !r.isMastered);
   else if (wbFilter === 'mastered') rows = rows.filter(r => r.isMastered);
@@ -2197,7 +2677,6 @@ function renderWordbook() {
   document.getElementById('wbPrev').disabled = wbPage <= 1;
   document.getElementById('wbNext').disabled = wbPage >= totalPages;
 }
-
 function openWordbook() {
   wbPage = 1; wbQuery = ''; wbFilter = 'all';
   document.getElementById('wbSearch').value = '';
@@ -2206,6 +2685,7 @@ function openWordbook() {
   document.getElementById('wordbookOverlay').classList.remove('hidden');
 }
 
+/* ============ 辞典管理 ============ */
 function renderDictManagerLists() {
   const onlineEl = document.getElementById('onlineMdxList');
   const localEl = document.getElementById('localMdxList');
@@ -2244,10 +2724,7 @@ function renderDictManagerLists() {
     });
   }
 
-  localStatus.textContent = localDicts.size
-    ? `已导入 ${localDicts.size} 本本地辞典`
-    : '尚未导入本地辞典';
-
+  localStatus.textContent = localDicts.size ? `已导入 ${localDicts.size} 本本地辞典` : '尚未导入本地辞典';
   if (!localDicts.size) {
     localEl.innerHTML = '';
   } else {
@@ -2257,9 +2734,7 @@ function renderDictManagerLists() {
           <strong>${escapeHtml(d.name)}</strong>
           <span class="mdx-sub">${escapeHtml(d.type.toUpperCase())} · ${(d.size / 1024 / 1024).toFixed(1)} MB · 仅当前浏览器</span>
         </div>
-        <div class="mdx-actions">
-          <button data-del-local="${escapeHtml(d.id)}">删除</button>
-        </div>
+        <div class="mdx-actions"><button data-del-local="${escapeHtml(d.id)}">删除</button></div>
       </div>
     `).join('');
     localEl.querySelectorAll('[data-del-local]').forEach(btn => {
@@ -2273,12 +2748,10 @@ function renderDictManagerLists() {
     });
   }
 }
-
 function openDictManager() {
   renderDictManagerLists();
   document.getElementById('mdxOverlay').classList.remove('hidden');
 }
-
 async function handleLocalDictUpload(file) {
   const statusEl = document.getElementById('mdxStatus');
   if (!file) return;
@@ -2308,15 +2781,20 @@ async function handleLocalDictUpload(file) {
   }
 }
 
+/* ============ 进度导出 / 导入 ============ */
 function exportProgressJson() {
   const payload = {
     app: 'vocab-html',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     meta: meta ? { ...meta } : null,
     cards: cards.map(serializeCard),
     settings: {
       newPerDay: settings.newPerDay,
+      clozeMode: settings.clozeMode,
+      spellTestMode: settings.spellTestMode,
+      homophones: settings.homophones,
+      speechEnabled: settings.speechEnabled,
       aiProvider: settings.aiProvider,
       aiBaseURL: settings.aiBaseURL,
       aiModel: settings.aiModel,
@@ -2331,7 +2809,6 @@ function exportProgressJson() {
   a.click();
   URL.revokeObjectURL(url);
 }
-
 async function importProgressJson(file) {
   if (!file) return;
   try {
@@ -2344,6 +2821,8 @@ async function importProgressJson(file) {
     const importedMeta = {
       newPerDay: (data.meta && data.meta.newPerDay) || settings.newPerDay || DEFAULT_NEW_PER_DAY,
       newDoneToday: (data.meta && data.meta.newDoneToday) || 0,
+      reviewDoneToday: (data.meta && data.meta.reviewDoneToday) || 0,
+      skippedToday: (data.meta && data.meta.skippedToday) || 0,
       lastNewDate: (data.meta && data.meta.lastNewDate) || ymd(new Date()),
     };
 
@@ -2365,8 +2844,13 @@ async function importProgressJson(file) {
   }
 }
 
+/* ============ 设置弹窗 ============ */
 function openSettings() {
   document.getElementById('setNewPerDay').value = settings.newPerDay || DEFAULT_NEW_PER_DAY;
+  document.getElementById('setClozeMode').checked = !!settings.clozeMode;
+  document.getElementById('setSpellTest').checked = !!settings.spellTestMode;
+  document.getElementById('setHomophones').checked = !!settings.homophones;
+  document.getElementById('setSpeechEnabled').checked = !!settings.speechEnabled;
   document.getElementById('setProvider').value = settings.aiProvider || 'openai';
   document.getElementById('setBaseURL').value = settings.aiBaseURL || '';
   document.getElementById('setApiKey').value = settings.aiApiKey || '';
@@ -2380,6 +2864,10 @@ function applySettingsFromUI() {
   const newPerDay = parseInt(document.getElementById('setNewPerDay').value, 10) || DEFAULT_NEW_PER_DAY;
   settings = {
     newPerDay,
+    clozeMode: document.getElementById('setClozeMode').checked,
+    spellTestMode: document.getElementById('setSpellTest').checked,
+    homophones: document.getElementById('setHomophones').checked,
+    speechEnabled: document.getElementById('setSpeechEnabled').checked,
     aiProvider: document.getElementById('setProvider').value,
     aiBaseURL: document.getElementById('setBaseURL').value.trim(),
     aiApiKey: document.getElementById('setApiKey').value.trim(),
@@ -2388,7 +2876,8 @@ function applySettingsFromUI() {
   };
   saveSettings(settings);
   if (meta) { meta.newPerDay = newPerDay; saveMeta(db, meta); }
-  closeSettings(); updateHeader();
+  closeSettings();
+  render();
 }
 
 document.getElementById('setProvider').onchange = (e) => {
@@ -2400,6 +2889,7 @@ document.getElementById('setProvider').onchange = (e) => {
   if (!modelInput.value || defaultModels.includes(modelInput.value)) modelInput.value = p.defaultModel;
 };
 
+/* ============ 诊断 ============ */
 function refreshDiag() {
   const lines = [];
   lines.push(`pool: ${pool ? pool.words.length + ' 词 (' + pool.path + ')' : '未加载'}`);
@@ -2410,7 +2900,8 @@ function refreshDiag() {
   lines.push(`corsProxy: ${settings && settings.corsProxy ? settings.corsProxy : '(未设置)'}`);
   lines.push(`在线辞典: ${onlineDictDefs.filter(d => d.enabled).length} 本启用 / ${onlineDictDefs.length} 本共`);
   lines.push(`本地辞典: ${localDicts.size} 本`);
-  if (meta) lines.push(`meta: newPerDay=${meta.newPerDay}, newDoneToday=${meta.newDoneToday}, lastNewDate=${meta.lastNewDate}`);
+  lines.push(`语音合成: ${('speechSynthesis' in window) ? (jaVoice ? 'ja-JP 可用' : '可用(未识别语音)') : '不支持'}`);
+  if (meta) lines.push(`meta: newPerDay=${meta.newPerDay}, newDoneToday=${meta.newDoneToday}, reviewDone=${meta.reviewDoneToday || 0}, skipped=${meta.skippedToday || 0}, lastNewDate=${meta.lastNewDate}`);
   document.getElementById('diagBox').textContent = lines.join('\n');
 }
 document.getElementById('refreshDiag').onclick = refreshDiag;
@@ -2420,14 +2911,21 @@ document.getElementById('resetProgress').onclick = async () => {
   try {
     await clearAllCards(db);
     cards = []; cardMap = new Map();
-    meta = { newPerDay: settings.newPerDay || DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
-    await saveMeta(db, meta); await buildSession(); nextCard(); refreshDiag(); alert('已重置');
+    meta = { newPerDay: settings.newPerDay || DEFAULT_NEW_PER_DAY, newDoneToday: 0, reviewDoneToday: 0, skippedToday: 0, lastNewDate: '' };
+    await saveMeta(db, meta);
+    await buildSession();
+    nextCard();
+    refreshDiag();
+    alert('已重置');
   } catch (err) { alert('重置失败：' + err.message); }
 };
 
+/* ============ 初始化 ============ */
 async function init() {
   try {
     settings = loadSettings();
+    initSpeechVoices();
+
     document.getElementById('main').innerHTML = `<div class="empty">1/6 加载调度器…</div>`;
     await loadScheduler();
 
@@ -2440,8 +2938,10 @@ async function init() {
     cardMap = new Map(cards.map(c => [String(c.id), c]));
 
     meta = await loadMeta(db);
-    if (!meta) meta = { newPerDay: settings.newPerDay || DEFAULT_NEW_PER_DAY, newDoneToday: 0, lastNewDate: '' };
+    if (!meta) meta = { newPerDay: settings.newPerDay || DEFAULT_NEW_PER_DAY, newDoneToday: 0, reviewDoneToday: 0, skippedToday: 0, lastNewDate: '' };
     if (typeof meta.newPerDay !== 'number') meta.newPerDay = settings.newPerDay || DEFAULT_NEW_PER_DAY;
+    if (typeof meta.reviewDoneToday !== 'number') meta.reviewDoneToday = 0;
+    if (typeof meta.skippedToday !== 'number') meta.skippedToday = 0;
 
     document.getElementById('main').innerHTML = `<div class="empty">4/6 恢复本地辞典…</div>`;
     await initLocalDicts();
@@ -2455,6 +2955,7 @@ async function init() {
   } catch (err) { console.error(err); showFatal('启动失败', (err && err.stack) || String(err)); }
 }
 
+/* ============ 事件绑定 ============ */
 document.getElementById('settingsBtn').onclick = openSettings;
 document.getElementById('settingsClose').onclick = closeSettings;
 document.getElementById('settingsCancel').onclick = closeSettings;
@@ -2474,19 +2975,14 @@ document.getElementById('mdxFileInput').onchange = (e) => {
 document.getElementById('reloadManifestBtn').onclick = async () => {
   dictQueryCache.clear();
   wikiCache.clear();
+  clozeCache.clear();
   await loadOnlineManifest();
 };
 
 document.getElementById('copyManifestBtn').onclick = async () => {
   const sample = JSON.stringify({
     dictionaries: [
-      {
-        id: 'moji',
-        name: 'Moji辞書',
-        type: 'json',
-        url: 'dict/mdx/moji.json',
-        enabled: true
-      }
+      { id: 'moji', name: 'Moji辞書', type: 'json', url: 'dict/mdx/moji.json', enabled: true }
     ]
   }, null, 2);
   try {
@@ -2540,14 +3036,20 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('mdxOverlay').classList.add('hidden');
     return;
   }
-  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
+    return;
+  }
   if (!document.getElementById('drawerOverlay').classList.contains('hidden')) return;
   if (!document.getElementById('settingsOverlay').classList.contains('hidden')) return;
   if (!document.getElementById('wordbookOverlay').classList.contains('hidden')) return;
   if (!document.getElementById('mdxOverlay').classList.contains('hidden')) return;
   if (!current) return;
-  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!current.revealed) reveal(); }
-  else if (current.revealed && ['1','2','3','4'].includes(e.key)) rate(parseInt(e.key, 10));
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (!current.revealed) reveal();
+  } else if (current.revealed && ['1','2','3','4'].includes(e.key)) {
+    rate(parseInt(e.key, 10));
+  }
 });
 
 init();
